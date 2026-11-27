@@ -1,0 +1,27 @@
+from cmu_graphics import rgb # instead of *, only take what you use
+
+SCREEN_WIDTH = 1024
+SCREEN_HEIGHT = 576
+TILE = 32
+
+BACKGROUND_COLOR = rgb(20, 24, 36)
+ROCK_COLOR = rgb(60, 70, 95)
+
+SOLID = '#'
+AIR = '.'
+
+
+PLAYER_WIDTH = 20
+PLAYER_HEIGHT = 28
+GRAVITY = 0.6
+MAX_FALL_SPEED = 12
+PLAYER_COLOR = rgb(225, 230, 240)
+RUN_SPEED = 4
+STOP_FRICTION = 0.5
+STOP_THRESHOLD = 0.5
+JUMP_SPEED = 12
+JUMP_CUT = 0.4
+COYOTE_FRAMES = 6
+JUMP_BUFFER_FRAMES = 6
+JUMP_KEYS = ('space', 'w', 'up')
+CAMERA_SMOOTHING = 0.15
