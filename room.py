@@ -1,5 +1,5 @@
 from cmu_graphics import drawRect
-from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT
+from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT, DOOR_CHARS
 from math import ceil
 
 class Room:
@@ -16,8 +16,7 @@ class Room:
         for row in range(self.rows):
             for col in range(self.cols):
                 tile = self.layout[row][col]
-                if tile.isupper(): 
-                    """Since A is the only possible letter"""
+                if tile in DOOR_CHARS:
                     self.doors[tile] = (col, row)
     
     def draw(self, camera):
@@ -49,10 +48,8 @@ class Room:
 
 
     def tileAt(self, col, row):
-        """check boundaries first,"""
-        """avoid negative numbers leads to the other side of the room."""
         """Return the tile character, treating out-of-bounds tiles as solid."""
-        """说白了就是边界线"""
+        """boundary lines anyways"""
         if col < 0 or col >= self.cols or row < 0 or row >= self.rows:
             return SOLID
         return self.layout[row][col]
@@ -63,15 +60,10 @@ class Room:
         row = int(y // TILE)
         return self.tileAt(col, row) == SOLID
 
-    """say tileAt(42, 42), it asks is the position (42, 42) on the screen"""
-    """hitting a rock? because 42 // 32 = 1, it will use tileAt(1, 1), read '.' """
-    """which is not equal to SOLID, and hence returns FALSE."""
-    """32 was because of the number of '#' in the room_data."""
 
     def doorAt(self, x, y):
         """Return the door letter at a world pixel, or None."""
-        """为啥都是col x row y? 一行虽然是横着排的，但你要换到另一行，得往上或往下走"""
-        
+                
         col = int(x // TILE)
         row = int(y // TILE)
 

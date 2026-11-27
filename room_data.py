@@ -22,7 +22,6 @@ def makeRoom(cols, rows, platforms, doors):
         layout.append(''.join(tiles))
 
     return layout
-    """That classic dictionary update method, here replaced with platforms and air"""
 
 GROTTO = makeRoom(
     cols=64,

@@ -52,3 +52,23 @@ def moveAndCollideX(body, room, dx):
             return True
 
     return False
+
+
+
+class Box:
+    def __init__(self, x, y, width, height):
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+    
+def boxesOverlap(a, b):
+    """Return True when the rectangles share some area."""
+    separated = (
+        a.x + a.width <= b.x
+        or b.x + b.width <= a.x
+        or a.y + a.height <= b.y
+        or b.y + b.height <= a.y
+    )
+    return not separated
+    

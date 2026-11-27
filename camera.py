@@ -1,5 +1,4 @@
 from constants import SCREEN_WIDTH, SCREEN_HEIGHT, CAMERA_SMOOTHING
-"""This is where we achieve the purpose of 'focus moves with player's activity'."""
 
 class Camera:
     def __init__(self):
