@@ -1,5 +1,5 @@
 ###############################################
-Total Time: 640 minutes
+Total Time: 880 minutes
 ###############################################
 Date: 23-Nov
 Start Time: 9:30pm
@@ -32,4 +32,10 @@ Date: 28-Nov
 Start Time: 1:00pm
 End Time: 5:00pm
 Duration: 240 minutes
-Description:
+Description: Implemented and tested room-based enemy spawning, 
+            patrols, flying pursuit, and charge attacks, 
+            along with spike hazards, lantern checkpoints, 
+            and gates and breakable walls 
+            that stay open or broken after room changes and death.
+###############################################
+
