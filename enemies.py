@@ -9,6 +9,11 @@ from constants import (
     CRAWLER_HEALTH, CRAWLER_COLOR,
     WISP_SIZE, WISP_HEALTH, WISP_COLOR,
     WISP_ACCELERATION, WISP_MAX_SPEED, WISP_SIGHT_RANGE,
+    CHARGER_WIDTH, CHARGER_HEIGHT, CHARGER_HEALTH, CHARGER_COLOR,
+    CHARGER_PATROL_SPEED, CHARGER_CHARGE_SPEED,
+    CHARGER_SIGHT_RANGE, CHARGER_SIGHT_HEIGHT,
+    WINDUP_FRAMES, CHARGE_FRAMES, RECOVER_FRAMES,
+
 )
 from math import hypot
 
@@ -62,6 +67,16 @@ class Enemy:
         hitY = moveAndCollideY(self, room, self.vy)
         return hitWall, hitY == 'floor'
 
+    def groundAhead(self, room, direction):
+        """Check for support just beyond the foot facing this direction."""
+        if direction == 1:
+            probeX = self.x + self.width + 1
+        else:
+            probeX = self.x - 1
+
+        probeY = self.y + self.height + 1
+        return room.isSolidAt(probeX, probeY)
+
     def draw(self, camera):
         screenX = self.x - camera.x
         screenY = self.y - camera.y
@@ -91,15 +106,7 @@ class Crawler(Enemy):
                          CRAWLER_HEALTH, CRAWLER_COLOR, CONTACT_DAMAGE)
         self.direction = 1
 
-    def groundAhead(self, room, direction):
-        """Check for support just beyond the foot facing this direction."""
-        if direction == 1:
-            probeX = self.x + self.width + 1
-        else:
-            probeX = self.x - 1
-
-        probeY = self.y + self.height + 1
-        return room.isSolidAt(probeX, probeY)
+    
 
     def update(self, room, player):
         """Slide during knockback, then resume partolling."""
@@ -176,10 +183,120 @@ class Wisp(Enemy):
         drawLabel(str(self.health), centerX, centerY - self.height / 2 - 10,
                  fill='white')
 
+class Charger(Enemy):
+    """Patrol, warn the player, charge, then pause to recover."""
+
+    def __init__(self, x, y):
+        super().__init__(x, y, CHARGER_WIDTH, CHARGER_HEIGHT,
+                        CHARGER_HEALTH, CHARGER_COLOR, CONTACT_DAMAGE)
+        self.direction = 1
+        self.enterState('patrol', 0)
+    
+    def enterState(self, name, frames):
+        """Start a state with its full timer."""
+        self.state = name
+        self.stateTimer = frames
+        self.vx = 0
+        self.contactDamage = 0 if name == 'recover' else CONTACT_DAMAGE
+
+    def seesPlayer(self, player):
+        dx = (player.x + player.width / 2) - (self.x + self.width / 2)
+        dy = (player.y + player.height / 2) - (self.y + self.height / 2)
+        return abs(dx) < CHARGER_SIGHT_RANGE and abs(dy) < CHARGER_SIGHT_HEIGHT
+    
+    def update(self, room, player):
+        """Run knockback or one state action per step."""
+        self.stateTimer = max(0, self.stateTimer - 1)
+
+        if self.knockbackTimer > 0:
+            if self.vx != 0:
+                slideDirection = 1 if self.vx > 0 else -1
+                if not self.groundAhead(room, slideDirection):
+                    self.vx = 0
+            super().update(room, player)
+            return
+        self.flashTimer = max(0, self.flashTimer - 1)
+
+        if self.state == 'patrol':
+            self.updatePatrol(room, player)
+        elif self.state == 'windup':
+            self.updateWindup(room)
+        elif self.state == 'charge':
+            self.updateCharge(room)
+        elif self.state == 'recover':
+            self.updateRecover(room)
+    
+    def updatePatrol(self, room, player):
+        if self.seesPlayer(player):
+            playerCenter = player.x + player.width / 2
+            myCenter = self.x + self.width / 2
+            self.direction = 1 if playerCenter >= myCenter else -1
+            self.enterState('windup', WINDUP_FRAMES)
+            self.applyPhysics(room)
+            return
+        
+        self.vx = self.direction * CHARGER_PATROL_SPEED
+        hitWall, onFloor = self.applyPhysics(room)
+        if hitWall or (onFloor and not self.groundAhead(room, self.direction)):
+            self.direction *= -1
+
+    def updateWindup(self, room):
+        self.vx = 0
+        self.applyPhysics(room)
+        if self.stateTimer == 0:
+            self.enterState('charge', CHARGE_FRAMES)
+
+    def updateCharge(self, room):
+        if not self.groundAhead(room, self.direction):
+            self.enterState('recover', RECOVER_FRAMES)
+            self.applyPhysics(room)
+            return
+        
+        self.vx = self.direction * CHARGER_CHARGE_SPEED
+        hitWall, onFloor = self.applyPhysics(room)
+        reachedEdge = onFloor and not self.groundAhead(room, self.direction)
+        if hitWall or reachedEdge or self.stateTimer == 0:
+            self.enterState('recover', RECOVER_FRAMES)
+
+    def updateRecover(self, room):
+        self.vx = 0
+        self.applyPhysics(room)
+        if self.stateTimer == 0:
+            self.enterState('patrol', 0)
+    
+    def takeHit(self, damage, fromX):
+        """Keep charging through a hit, but still lose health and flash."""
+        if self.state == 'charge':
+            self.health = max(0, self.health - damage)
+            self.flashTimer = FLASH_FRAMES
+        else:
+            super().takeHit(damage, fromX)
+
+    def draw(self, camera):
+        """Show the charge direction, windup flash, and recovery state."""
+        x = self.x - camera.x
+        y = self.y - camera.y
+        color = self.color
+
+        if self.flashTimer > 0:
+            color = FLASH_COLOR
+        elif self.state == 'windup' and (self.stateTimer // 4) % 2 == 0:
+            color = 'white'
+        elif self.state == 'recover':
+            color = 'dimGray'
+
+        drawRect(x, y, self.width, self.height, fill=color)
+
+        eyeX = x + self.width - 7 if self.direction == 1 else x + 3
+        drawRect(eyeX, y + 5, 4, 3, fill='black')
+        drawLabel(str(self.health), x + self.width / 2, y - 10, fill='white')
+
+
 ENEMY_TYPES = {
     'd' : Dummy,
     'c' : Crawler,
     'w' : Wisp,
+    'h' : Charger,
 }
 
 def makeEnemy(char, col, row):
@@ -192,4 +309,5 @@ def makeEnemy(char, col, row):
     enemy.x = col * TILE + (TILE - enemy.width) / 2
     enemy.y = (row + 1) * TILE - enemy.height
     return enemy
+
 
