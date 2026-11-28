@@ -2,17 +2,17 @@ from cmu_graphics import *
 from room import Room
 from player import Player
 from camera import Camera
-from room_data import ROOMS, DOOR_LINKS
+from room_data import ROOMS, DOOR_LINKS, START_COL, START_ROW
 from constants import (
     SCREEN_WIDTH, SCREEN_HEIGHT, BACKGROUND_COLOR,
     JUMP_KEYS, TILE, COYOTE_FRAMES,
-    ATTACK_KEYS, DUMMY_HEIGHT,
-    PLAYER_DAMAGE, HIT_STOP_FRAMES,
+    ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT,
+    PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS,
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
 
 )
 from enemies import makeEnemy
-from collision import boxesOverlap
+from collision import Box, boxesOverlap
 from ui import drawHud
 
 
@@ -20,7 +20,9 @@ from ui import drawHud
 def onAppStart(app):
     app.title = 'THE SUNKEN CHOIR'
     app.stepsPerSecond = 60
+    app.worldState = set()
     app.camera = Camera()
+    app.checkpoint = ('grotto', START_COL, START_ROW)
     respawn(app)
 
 def loadEnemies(app):
@@ -31,9 +33,14 @@ def loadEnemies(app):
         app.enemies.append(enemy)
 
 def respawn(app):
-    """Restart in the grotto with full masks and a fresh dummy."""
-    app.room = Room(ROOMS['grotto'], 'grotto')
-    app.player = Player(96, 760)
+    """Return to the active lantern with full masks and fresh enemies."""
+    roomName, col, row = app.checkpoint
+    app.room = Room(ROOMS[roomName], roomName, app.worldState)
+    x = col * TILE + (TILE - PLAYER_WIDTH) / 2
+    y = (row + 1) * TILE - PLAYER_HEIGHT
+    app.player = Player(x, y)
+    app.player.onGround = True
+    app.player.coyoteTimer = COYOTE_FRAMES
 
     loadEnemies(app)
 
@@ -43,6 +50,12 @@ def respawn(app):
 def redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
     app.room.draw(app.camera)
+    for lantern in app.room.lanterns:
+        isLit = app.checkpoint == (app.room.name, lantern.col, lantern.row)
+        lantern.draw(app.camera, isLit)
+
+    for lever in app.room.levers:
+        lever.draw(app.camera)
 
     for enemy in app.enemies:
         enemy.draw(app.camera)
@@ -52,7 +65,7 @@ def redrawAll(app):
 
 def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
-    app.room = Room(ROOMS[roomName], roomName)
+    app.room = Room(ROOMS[roomName], roomName, app.worldState)
     loadEnemies(app)
     col, row = app.room.doors[doorLetter]
     player = app.player
@@ -68,6 +81,7 @@ def enterRoom(app, roomName, doorLetter):
     player.onGround = True
     player.coyoteTimer = COYOTE_FRAMES
 
+    player.safeX, player.safeY = player.x, player.y
     app.camera.snapTo(player, app.room)
 
 
@@ -76,6 +90,9 @@ def onStep(app):
         app.hitStopTimer -= 1
         return
     
+    if app.room.gateSlideTimer > 0:
+        app.room.gateSlideTimer -= 1
+
     app.enemies = [enemy for enemy in app.enemies if enemy.isAlive()]
 
     slash = app.player.update(app.room)
@@ -84,10 +101,14 @@ def onStep(app):
 
     updateAttack(app, slash)
     checkContact(app)
+    if not checkSpikes(app):
+        updateSafeGround(app)
 
     if app.player.isDead():
         respawn(app)
         return
+
+    checkLanterns(app)
 
     if app.hitStopTimer > 0:
         return
@@ -140,12 +161,63 @@ def updateAttack(app, slash):
             player.alreadyHit.add(enemy)
             app.hitStopTimer = HIT_STOP_FRAMES
 
+    room = app.room
+    for lever in room.levers:
+        if not lever.isPulled and boxesOverlap(slash, lever):
+            lever.isPulled = True
+            app.worldState.add('gate-' + room.name)
+            room.openGates()
+            app.hitStopTimer = HIT_STOP_FRAMES
+
+    if 'wall' not in player.alreadyHit and room.slashHitsWall(slash):
+        player.alreadyHit.add('wall')
+        room.wallHits += 1
+        strength = SHAKE_STRENGTH / 2
+        if room.wallHits == WALL_HITS:
+            room.breakWall()
+            app.worldState.add('wall-' + room.name)
+            strength = SHAKE_STRENGTH
+        app.camera.shake(SHAKE_FRAMES, strength)
+        app.hitStopTimer = HIT_STOP_FRAMES
+
+
+def checkLanterns(app):
+    """Activate and heal once when touching a different lantern."""
+    for lantern in app.room.lanterns:
+        location = (app.room.name, lantern.col, lantern.row)
+        if location != app.checkpoint and boxesOverlap(app.player, lantern):
+            app.checkpoint = location
+            app.player.masks = MAX_MASKS
+            return
+
+
+def checkSpikes(app):
+    if not app.room.overlapsSpike(app.player):
+        return False
+    app.player.hitBySpike()
+    app.camera.snapTo(app.player, app.room)
+    app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
+    app.hitStopTimer = HURT_STOP_FRAMES
+    return True
+
+
+def updateSafeGround(app):
+    player = app.player
+    if player.onGround:
+        margin = Box(player.x - TILE, player.y,
+                     player.width + 2 * TILE, player.height)
+        if not app.room.overlapsSpike(margin):
+            player.safeX, player.safeY = player.x, player.y
+
+
 def checkContact(app):
     """Apply contact damage from the first living enemy that hurts the player."""
     player = app.player
 
     for enemy in app.enemies:
         if enemy.isAlive() and enemy.contactDamage > 0 and boxesOverlap(player, enemy):
+            if app.room.overlapsSpike(player):
+                return  # Let the spike handle damage and repositioning this step.
             enemyCenterX = enemy.x + enemy.width / 2
             if player.takeDamage(enemy.contactDamage, enemyCenterX):
                 app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)

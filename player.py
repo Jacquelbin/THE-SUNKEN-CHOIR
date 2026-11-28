@@ -6,13 +6,15 @@ from constants import (
     RUN_SPEED, STOP_FRICTION, STOP_THRESHOLD,
     JUMP_SPEED, JUMP_CUT, COYOTE_FRAMES, JUMP_BUFFER_FRAMES,
     ATTACK_FRAMES, ATTACK_COOLDOWN, SLASH_WIDTH, SLASH_HEIGHT, SLASH_COLOR,
-    MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
+    SPIKE_DAMAGE, MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
     HURT_KNOCKBACK_X, HURT_KNOCKBACK_Y, HURT_STUN_FRAMES,
 )
 
 class Player:
     def __init__(self, x, y):
         """Create a player whose top-left corner is at pixel (x, y)."""
+        self.safeX = x
+        self.safeY = y
         self.x = x
         self.y = y
         self.width = PLAYER_WIDTH
@@ -165,5 +167,18 @@ class Player:
         self.jumpBufferTimer = 0
         return True
     
+    def hitBySpike(self):
+        """Return to safe ground even during post-hit invincibility."""
+        self.masks = max(0, self.masks - SPIKE_DAMAGE)
+        self.invincibleTimer = INVINCIBLE_FRAMES
+        self.x, self.y = self.safeX, self.safeY
+        self.vx = self.vy = 0
+        self.hurtTimer = 0
+        self.currentSlash = None
+        self.attackTimer = 0
+        self.jumpBufferTimer = 0
+        self.onGround = True
+        self.coyoteTimer = COYOTE_FRAMES
+
     def isDead(self):
         return self.masks == 0

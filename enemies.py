@@ -4,7 +4,7 @@ from constants import (
     DUMMY_WIDTH, DUMMY_HEIGHT, DUMMY_COLOR, DUMMY_HEALTH,
     FLASH_FRAMES, FLASH_COLOR, ENEMY_KNOCKBACK_SPEED,
     KNOCKBACK_FRICTION, STOP_THRESHOLD, GRAVITY, MAX_FALL_SPEED,
-    CONTACT_DAMAGE, TILE, ENEMY_KNOCKBACK_FRAMES,
+    SPIKE, CONTACT_DAMAGE, TILE, ENEMY_KNOCKBACK_FRAMES,
     CRAWLER_WIDTH, CRAWLER_HEIGHT, CRAWLER_SPEED,
     CRAWLER_HEALTH, CRAWLER_COLOR,
     WISP_SIZE, WISP_HEALTH, WISP_COLOR,
@@ -74,7 +74,12 @@ class Enemy:
         else:
             probeX = self.x - 1
 
-        probeY = self.y + self.height + 1
+        feet = self.y + self.height
+        stepX = probeX + direction * abs(self.vx)
+        if room.tileAt(int(stepX // TILE), int((feet - 1) // TILE)) == SPIKE:
+            return False
+
+        probeY = feet + 1
         return room.isSolidAt(probeX, probeY)
 
     def draw(self, camera):
