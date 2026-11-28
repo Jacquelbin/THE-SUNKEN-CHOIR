@@ -1,5 +1,5 @@
 ###############################################
-Total Time: 570 minutes
+Total Time: 640 minutes
 ###############################################
 Date: 23-Nov
 Start Time: 9:30pm
@@ -20,10 +20,13 @@ Duration: 180 minutes
 Description: finalizing part 1's movement, starting part 2 camera and bigger room.
 ###############################################
 Date: 27-Nov
-Start Time: 3:00pm
-End Time: 6:00pm
-Duration: 180 minutes
+Start Time: 3:00pm, 8:00pm
+End Time: 6:00pm, 9:10 pm
+Duration: 180 minutes + 70 minutes
 Description: Add player movement, tile collisions, 
              and camera scrolling; start room transitions, 
              also attack and enemy base logics
+             health calculation and enemy hurt bounce animation
 ###############################################
+Date: 28-Nov
+Start Time: 

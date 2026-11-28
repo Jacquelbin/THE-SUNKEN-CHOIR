@@ -1,5 +1,5 @@
 from cmu_graphics import drawRect
-from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT, DOOR_CHARS
+from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT, DOOR_CHARS, ENEMY_CHARS
 from math import ceil
 
 class Room:
@@ -13,11 +13,17 @@ class Room:
         self.name = name
 
         self.doors = {}
+        self.enemySpawns = []
+        """Why list? cuz grotto has two c's, door uses dict since you only want one A."""
+
         for row in range(self.rows):
             for col in range(self.cols):
                 tile = self.layout[row][col]
                 if tile in DOOR_CHARS:
                     self.doors[tile] = (col, row)
+                elif tile in ENEMY_CHARS:
+                    self.enemySpawns.append((tile, col, row))
+
     
     def draw(self, camera):
         """Draw every solid tile as a rock square"""

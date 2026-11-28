@@ -8,30 +8,37 @@ from constants import (
     JUMP_KEYS, TILE, COYOTE_FRAMES,
     ATTACK_KEYS, DUMMY_HEIGHT,
     PLAYER_DAMAGE, HIT_STOP_FRAMES,
+    SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
+
 )
-from enemies import Dummy
+from enemies import makeEnemy
 from collision import boxesOverlap
+from ui import drawHud
 
 
 
 def onAppStart(app):
     app.title = 'THE SUNKEN CHOIR'
-    app.room = Room(ROOMS['grotto'], 'grotto')
     app.stepsPerSecond = 60
-    app.player = Player(96, 760)
-    floorY = app.room.pixelHeight - TILE
-    app.enemies = [Dummy(5 * TILE, floorY - DUMMY_HEIGHT)]
-    app.hitStopTimer = 0
-
     app.camera = Camera()
+    respawn(app)
+
+def loadEnemies(app):
+    """Build fresh enemies from the current room's spawn markers."""
+    app.enemies = []
+    for char, col, row in app.room.enemySpawns:
+        enemy = makeEnemy(char, col, row)
+        app.enemies.append(enemy)
+
+def respawn(app):
+    """Restart in the grotto with full masks and a fresh dummy."""
+    app.room = Room(ROOMS['grotto'], 'grotto')
+    app.player = Player(96, 760)
+
+    loadEnemies(app)
+
+    app.hitStopTimer = 0
     app.camera.snapTo(app.player, app.room)
-
-  #temporary test: left top wall, room's 'air', position outside the room
-    #print(app.room.isSolidAt(5, 5))
-    #print(app.room.isSolidAt(TILE * 1.5, TILE * 1.5))
-    #print(app.room.isSolidAt(-10, 0))
-
-    
 
 def redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
@@ -41,11 +48,12 @@ def redrawAll(app):
         enemy.draw(app.camera)
 
     app.player.draw(app.camera)
+    drawHud(app)
 
 def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
     app.room = Room(ROOMS[roomName], roomName)
-    app.enemies = []
+    loadEnemies(app)
     col, row = app.room.doors[doorLetter]
     player = app.player
 
@@ -71,11 +79,16 @@ def onStep(app):
     app.enemies = [enemy for enemy in app.enemies if enemy.isAlive()]
 
     slash = app.player.update(app.room)
-
     for enemy in app.enemies:
-        enemy.update(app.room)
+        enemy.update(app.room, app.player)
 
     updateAttack(app, slash)
+    checkContact(app)
+
+    if app.player.isDead():
+        respawn(app)
+        return
+
     if app.hitStopTimer > 0:
         return
 
@@ -127,6 +140,17 @@ def updateAttack(app, slash):
             player.alreadyHit.add(enemy)
             app.hitStopTimer = HIT_STOP_FRAMES
 
+def checkContact(app):
+    """Apply contact damage from the first living enemy that hurts the player."""
+    player = app.player
+
+    for enemy in app.enemies:
+        if enemy.isAlive() and enemy.contactDamage > 0 and boxesOverlap(player, enemy):
+            enemyCenterX = enemy.x + enemy.width / 2
+            if player.takeDamage(enemy.contactDamage, enemyCenterX):
+                app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
+                app.hitStopTimer = HURT_STOP_FRAMES
+                return
     
 
 runApp(width = SCREEN_WIDTH, height = SCREEN_HEIGHT)

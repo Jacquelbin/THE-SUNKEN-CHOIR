@@ -1,7 +1,7 @@
 from constants import AIR, SOLID
 
-def makeRoom(cols, rows, platforms, doors):
-    """Build a room layout from platforms and door coordinates."""
+def makeRoom(cols, rows, platforms, markers):
+    """Build a room layout from platforms and tile markers."""
     layout = []
 
     for row in range(rows):
@@ -15,9 +15,9 @@ def makeRoom(cols, rows, platforms, doors):
                 for col in range(startCol, startCol + width):
                     tiles[col] = SOLID
         
-        for letter, doorCol, doorRow in doors:
-            if row == doorRow:
-                tiles[doorCol] = letter
+        for char, markerCol, markerRow in markers:
+            if row == markerRow:
+                tiles[markerCol] = char
         
         layout.append(''.join(tiles))
 
@@ -35,9 +35,13 @@ GROTTO = makeRoom(
         (8, 41, 5),
         (5, 48, 7),
     ],
-    doors=[
+    markers=[
         ('A', 63, 24),
         ('A', 63, 25),
+        ('d', 5, 25),
+        ('c', 16, 25),
+        ('c', 51, 4),
+        ('w', 43, 6)
     ],
 )
 
@@ -48,9 +52,10 @@ HALL = makeRoom(
         (10, 21, 5),
         (13, 14, 5),
     ],
-    doors=[
+    markers=[
         ('A', 0, 15),
         ('A', 0, 16),
+        ('c', 16, 16),
     ],
 )
 

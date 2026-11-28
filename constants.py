@@ -60,3 +60,23 @@ HURT_STUN_FRAMES = 12
 SHAKE_FRAMES = 10
 SHAKE_STRENGTH = 5
 HURT_STOP_FRAMES = 6
+
+ENEMY_CHARS = 'cdw'
+ENEMY_KNOCKBACK_FRAMES = 10
+
+CRAWLER_WIDTH = 26
+CRAWLER_HEIGHT = 18
+CRAWLER_SPEED = 1.2
+CRAWLER_HEALTH = 3
+CRAWLER_COLOR = rgb(125, 170, 145)
+
+# Here c is crawler and d is dummy, likewise of door A, representing a block in the map.
+
+WISP_SIZE = 20
+WISP_HEALTH = 2
+WISP_COLOR = rgb(160, 205, 245)
+WISP_ACCELERATION = 0.08
+WISP_MAX_SPEED = 1.8
+WISP_SIGHT_RANGE = 220
+# wisp sight range's unit is in pixel, one block is 32 pixels,
+# hence when the player walks around 7 blocks, the wisp will begin chasing

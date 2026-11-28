@@ -6,6 +6,8 @@ from constants import (
     RUN_SPEED, STOP_FRICTION, STOP_THRESHOLD,
     JUMP_SPEED, JUMP_CUT, COYOTE_FRAMES, JUMP_BUFFER_FRAMES,
     ATTACK_FRAMES, ATTACK_COOLDOWN, SLASH_WIDTH, SLASH_HEIGHT, SLASH_COLOR,
+    MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
+    HURT_KNOCKBACK_X, HURT_KNOCKBACK_Y, HURT_STUN_FRAMES,
 )
 
 class Player:
@@ -32,11 +34,20 @@ class Player:
         self.alreadyHit = set()
         self.currentSlash = None
 
+        self.masks = MAX_MASKS
+        self.invincibleTimer = 0
+        self.hurtTimer = 0
+
     def draw(self, camera):
         """Draw the player and the slash used for this frame's hit check."""
         screenX = self.x - camera.x
         screenY = self.y - camera.y
-        drawRect(screenX, screenY, self.width, self.height, fill=PLAYER_COLOR)
+        blinkOff = (
+            self.invincibleTimer > 0
+            and (self.invincibleTimer // BLINK_FRAMES) % 2 == 1
+        )
+        if not blinkOff:
+            drawRect(screenX, screenY, self.width, self.height, fill=PLAYER_COLOR)
 
         slash = self.currentSlash
         if slash is not None:
@@ -49,17 +60,22 @@ class Player:
     def update(self, room):
         # A buffered tap still produces a short jump.
         wasOnGround = self.onGround
+        self.invincibleTimer = max(0, self.invincibleTimer - 1)
 
-        if self.jumpBufferTimer > 0 and self.coyoteTimer > 0:
-            self.startJump()
-
-        if self.inputDirection != 0:
-            self.vx = self.inputDirection * RUN_SPEED
-            self.facing = self.inputDirection
+        if self.hurtTimer > 0:
+            self.hurtTimer -= 1
         else:
-            self.vx *= STOP_FRICTION
-            if abs(self.vx) < STOP_THRESHOLD:
-                self.vx = 0
+            if self.jumpBufferTimer > 0 and self.coyoteTimer > 0:
+                self.startJump()
+            
+            if self.inputDirection != 0:
+                self.vx = self.inputDirection * RUN_SPEED
+                self.facing = self.inputDirection
+            
+            else:
+                self.vx *= STOP_FRICTION
+                if abs(self.vx) < STOP_THRESHOLD:
+                    self.vx = 0
 
         moveAndCollideX(self, room, self.vx)
 
@@ -87,12 +103,14 @@ class Player:
 
     
     def pressJump(self):
+        if self.hurtTimer > 0:
+            return 
         self.jumpHeld = True
         self.jumpBufferTimer = JUMP_BUFFER_FRAMES
     
     def releaseJump(self):
         self.jumpHeld = False
-        if self.vy < 0:
+        if self.vy < 0 and self.hurtTimer == 0:
             self.vy *= JUMP_CUT
     
     def startJump(self):
@@ -107,6 +125,8 @@ class Player:
     
     def startAttack(self):
         """Start a fresh swing when the cooldown has expired."""
+        if self.hurtTimer > 0:
+            return
         if self.attackCooldown > 0:
             return
 
@@ -123,4 +143,27 @@ class Player:
         
         y = self.y + (self.height - SLASH_HEIGHT) / 2
         return Box(x, y, SLASH_WIDTH, SLASH_HEIGHT)
+    
+    def takeDamage(self, amount, fromX):
+        """Lose masks and start knockback if the player can be hurt."""
+        if self.invincibleTimer > 0:
+            return False
+        
+        self.masks = max(0, self.masks - amount)
+        self.invincibleTimer = INVINCIBLE_FRAMES
+        self.hurtTimer = HURT_STUN_FRAMES
 
+        centerX = self.x + self.width / 2
+        if centerX < fromX:
+            self.vx = -HURT_KNOCKBACK_X
+        else:
+            self.vx = HURT_KNOCKBACK_X
+        self.vy = -HURT_KNOCKBACK_Y
+
+        self.onGround = False
+        self.coyoteTimer = 0
+        self.jumpBufferTimer = 0
+        return True
+    
+    def isDead(self):
+        return self.masks == 0
