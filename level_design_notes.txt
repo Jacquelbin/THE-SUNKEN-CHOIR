@@ -1,0 +1,18 @@
+Level design reminders
+
+Revisit these when laying out the main route.
+
+Grotto: Why climb?
+The floor leads directly to the exit. A player can finish the room without
+climbing the platforms or ever coming close enough for the Wisp to pursue.
+If climbing is part of the main route, try moving the exit upward. If the
+climb is optional, give the player a visible reason to explore it.
+Playtest: Start at the lantern and head for the exit. What draws you upward?
+Where does the Wisp first affect your next jump?
+
+Hall: What does the lever let the player reach?
+Try reaching the far side with the gate closed, using only the normal jump.
+Decide whether jumping over it is an intended shortcut. If the room is
+meant to teach the lever, adjust the layout so pulling it opens a route
+the player could see but could not reach. Check the route again once
+double jump is available.
