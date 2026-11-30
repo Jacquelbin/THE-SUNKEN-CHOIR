@@ -9,7 +9,7 @@ from constants import (
     ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT,
     PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS,
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
-
+    DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS
 )
 from enemies import makeEnemy
 from collision import Box, boxesOverlap
@@ -21,6 +21,7 @@ def onAppStart(app):
     app.title = 'THE SUNKEN CHOIR'
     app.stepsPerSecond = 60
     app.worldState = set()
+    app.abilities = set()
     app.camera = Camera()
     app.checkpoint = ('grotto', START_COL, START_ROW)
     respawn(app)
@@ -38,8 +39,9 @@ def respawn(app):
     app.room = Room(ROOMS[roomName], roomName, app.worldState)
     x = col * TILE + (TILE - PLAYER_WIDTH) / 2
     y = (row + 1) * TILE - PLAYER_HEIGHT
-    app.player = Player(x, y)
+    app.player = Player(x, y, app.abilities)
     app.player.onGround = True
+    app.player.airJumpsLeft = AIR_JUMPS
     app.player.coyoteTimer = COYOTE_FRAMES
 
     loadEnemies(app)
@@ -79,6 +81,10 @@ def enterRoom(app, roomName, doorLetter):
     player.y = (row + 1) * TILE - player.height
     player.vy = 0
     player.onGround = True
+    player.dashTimer = 0
+    player.canDash = True
+    player.airJumpsLeft = AIR_JUMPS
+    player.vx = player.inputDirection * RUN_SPEED
     player.coyoteTimer = COYOTE_FRAMES
 
     player.safeX, player.safeY = player.x, player.y
@@ -142,10 +148,15 @@ def onKeyRelease(app, key):
         app.player.releaseJump()
 
 def onKeyPress(app, key):
-    if key in JUMP_KEYS:
+    if key == UNLOCK_ALL_KEY:
+        app.abilities.add('dash')
+        app.abilities.add('doubleJump')
+    elif key in JUMP_KEYS:
         app.player.pressJump()
     elif key in ATTACK_KEYS:
         app.player.startAttack()
+    elif key in DASH_KEYS:
+        app.player.startDash()
 
 def updateAttack(app, slash):
     """Apply damage once per enemy during each swing."""

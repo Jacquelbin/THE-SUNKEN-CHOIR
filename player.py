@@ -8,11 +8,19 @@ from constants import (
     ATTACK_FRAMES, ATTACK_COOLDOWN, SLASH_WIDTH, SLASH_HEIGHT, SLASH_COLOR,
     SPIKE_DAMAGE, MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
     HURT_KNOCKBACK_X, HURT_KNOCKBACK_Y, HURT_STUN_FRAMES,
+    DASH_SPEED, DASH_FRAMES, AIR_JUMPS, DASH_COOLDOWN
 )
+from math import ceil
 
 class Player:
-    def __init__(self, x, y):
+    def __init__(self, x, y, abilities):
         """Create a player whose top-left corner is at pixel (x, y)."""
+        self.abilities = abilities
+        self.airJumpsLeft = 0
+        self.dashTimer = 0
+        self.dashCooldown = 0
+        self.canDash = True
+
         self.safeX = x
         self.safeY = y
         self.x = x
@@ -61,14 +69,41 @@ class Player:
 
     def update(self, room):
         # A buffered tap still produces a short jump.
-        wasOnGround = self.onGround
+        self.dashCooldown = max(0, self.dashCooldown - 1)
         self.invincibleTimer = max(0, self.invincibleTimer - 1)
+
+        if self.dashTimer > 0:
+            self.updateDash(room)
+        else:
+            self.updateMovement(room)
+
+        self.jumpBufferTimer = max(0, self.jumpBufferTimer - 1)
+
+        slash = None
+        if self.attackTimer > 0:
+            slash = self.slashBox()
+            self.attackTimer -= 1
+
+        self.attackCooldown = max(0, self.attackCooldown - 1)
+        self.currentSlash = slash
+        return slash
+
+    def updateMovement(self, room):
+        """Handle running, jumping, gravity, and landing."""
+        wasOnGround = self.onGround
 
         if self.hurtTimer > 0:
             self.hurtTimer -= 1
         else:
             if self.jumpBufferTimer > 0 and self.coyoteTimer > 0:
                 self.startJump()
+            
+            elif (self.jumpBufferTimer > 0
+                and not self.onGround
+                and 'doubleJump' in self.abilities
+                and self.airJumpsLeft > 0):
+                self.startJump()
+                self.airJumpsLeft -= 1
             
             if self.inputDirection != 0:
                 self.vx = self.inputDirection * RUN_SPEED
@@ -85,24 +120,49 @@ class Player:
         hit = moveAndCollideY(self, room, self.vy)
         self.onGround = (hit == 'floor')
 
-        """Keep the full grace period on the step the player walks off a ledge."""
         if self.onGround:
+            self.canDash = True
+            self.airJumpsLeft = AIR_JUMPS
             self.coyoteTimer = COYOTE_FRAMES
             if self.jumpBufferTimer > 0:
                 self.startJump()
         elif not wasOnGround:
             self.coyoteTimer = max(0, self.coyoteTimer - 1)
 
-        self.jumpBufferTimer = max(0, self.jumpBufferTimer - 1)
-        slash = None
-        if self.attackTimer > 0:
-            slash = self.slashBox()
-            self.attackTimer -= 1
+    
+    def startDash(self):
+        """Start a dash if the ability is unlocked and ready."""
+        if 'dash' not in self.abilities or not self.canDash:
+            return
+        if self.hurtTimer > 0 or self.dashTimer > 0:
+            return
+        if self.dashCooldown > 0:
+            return
+        
+        self.dashTimer = DASH_FRAMES
+        self.dashCooldown = DASH_COOLDOWN
+        self.canDash = False
 
-        self.attackCooldown = max(0, self.attackCooldown - 1)
-        self.currentSlash = slash
-        return slash
+    def updateDash(self, room):
+        """Move horizontally for one dash step."""
+        self.vx = self.facing * DASH_SPEED
+        self.vy = 0
+        hitWall = moveAndCollideX(self, room, self.vx)
+        self.dashTimer -= 1
 
+        feet = self.y + self.height
+        right = ceil(self.x + self.width) - 1
+        self.onGround = room.isSolidAt(self.x, feet) or room.isSolidAt(right, feet)
+
+        if self.onGround:
+            self.coyoteTimer = COYOTE_FRAMES
+        else:
+            self.coyoteTimer = max(0, self.coyoteTimer - 1)
+
+        if hitWall or self.dashTimer == 0:
+            self.dashTimer = 0
+            self.vx = 0
+            self.canDash = self.onGround
     
     def pressJump(self):
         if self.hurtTimer > 0:
@@ -151,6 +211,8 @@ class Player:
         if self.invincibleTimer > 0:
             return False
         
+        self.dashTimer = 0
+        
         self.masks = max(0, self.masks - amount)
         self.invincibleTimer = INVINCIBLE_FRAMES
         self.hurtTimer = HURT_STUN_FRAMES
@@ -169,6 +231,8 @@ class Player:
     
     def hitBySpike(self):
         """Return to safe ground even during post-hit invincibility."""
+        self.dashTimer = 0
+        self.canDash = True
         self.masks = max(0, self.masks - SPIKE_DAMAGE)
         self.invincibleTimer = INVINCIBLE_FRAMES
         self.x, self.y = self.safeX, self.safeY

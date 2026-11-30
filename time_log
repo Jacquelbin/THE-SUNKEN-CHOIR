@@ -1,5 +1,5 @@
 ###############################################
-Total Time: 880 minutes
+Total Time: 940 minutes
 ###############################################
 Date: 23-Nov
 Start Time: 9:30pm
@@ -38,4 +38,11 @@ Description: Implemented and tested room-based enemy spawning,
             and gates and breakable walls 
             that stay open or broken after room changes and death.
 ###############################################
+Date: 29-Nov
+Start Time: 8:00pm
+End Time: 9:00pm
+Duration: 60 minutes
+Description: Implemented and tested dash and double jump, 
+            including dash cooldown, restored uses on landing, 
+            and unlocks that persist through room changes and death.
 

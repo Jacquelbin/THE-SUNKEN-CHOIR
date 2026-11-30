@@ -110,3 +110,12 @@ CHARGER_SIGHT_HEIGHT = 40
 WINDUP_FRAMES = 36
 CHARGE_FRAMES = 50
 RECOVER_FRAMES = 45
+
+DASH_KEYS = ('k', 'c')
+DASH_SPEED = 11
+DASH_FRAMES = 12
+UNLOCK_ALL_KEY = '1'
+DASH_COOLDOWN = 24
+# 11 x 12 = 132, hence when no obstacles, dash distance around 4
+
+AIR_JUMPS = 1
