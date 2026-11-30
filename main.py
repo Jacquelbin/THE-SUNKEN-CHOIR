@@ -9,7 +9,8 @@ from constants import (
     ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT,
     PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS,
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
-    DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS
+    DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS,
+    ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
 )
 from enemies import makeEnemy
 from collision import Box, boxesOverlap
@@ -22,6 +23,9 @@ def onAppStart(app):
     app.stepsPerSecond = 60
     app.worldState = set()
     app.abilities = set()
+    app.stepCount = 0
+    app.message = ''
+    app.messageTimer = 0
     app.camera = Camera()
     app.checkpoint = ('grotto', START_COL, START_ROW)
     respawn(app)
@@ -58,6 +62,10 @@ def redrawAll(app):
 
     for lever in app.room.levers:
         lever.draw(app.camera)
+    
+    for pickup in app.room.pickups:
+        if pickup.ability not in app.abilities:
+            pickup.draw(app.camera, app.stepCount)
 
     for enemy in app.enemies:
         enemy.draw(app.camera)
@@ -92,6 +100,10 @@ def enterRoom(app, roomName, doorLetter):
 
 
 def onStep(app):
+    app.stepCount += 1
+    if app.messageTimer > 0:
+        app.messageTimer -= 1
+
     if app.hitStopTimer > 0:
         app.hitStopTimer -= 1
         return
@@ -115,6 +127,7 @@ def onStep(app):
         return
 
     checkLanterns(app)
+    checkPickups(app)
 
     if app.hitStopTimer > 0:
         return
@@ -191,6 +204,20 @@ def updateAttack(app, slash):
         app.camera.shake(SHAKE_FRAMES, strength)
         app.hitStopTimer = HIT_STOP_FRAMES
 
+def showMessage(app, text):
+    app.message = text
+    app.messageTimer = MESSAGE_FRAMES
+
+def checkPickups(app):
+    for pickup in app.room.pickups:
+        if pickup.ability in app.abilities:
+            continue
+        
+        if boxesOverlap(app.player, pickup):
+            app.abilities.add(pickup.ability)
+            showMessage(app, ABILITY_MESSAGES[pickup.ability])
+            app.hitStopTimer = PICKUP_FREEZE_FRAMES
+            return
 
 def checkLanterns(app):
     """Activate and heal once when touching a different lantern."""

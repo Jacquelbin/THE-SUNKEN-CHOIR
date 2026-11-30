@@ -1,10 +1,11 @@
 from cmu_graphics import drawRect, drawPolygon, drawLine
 from collision import Box, boxesOverlap
-from mechanisms import Lantern, Lever
+from mechanisms import Lantern, Lever, AbilityPickup
 from constants import LANTERN, SPIKE, SPIKE_COLOR, SPIKE_INSET
 from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT, DOOR_CHARS, ENEMY_CHARS
 from constants import AIR, BREAKABLE, GATE, LEVER, SOLID_TILES, CRACK_COLOR, GATE_COLOR, GATE_SLIDE_FRAMES
 from math import ceil
+from constants import PICKUP_CHARS
 
 class Room:
     def __init__(self, layout, name, worldState):
@@ -26,6 +27,7 @@ class Room:
         gateOpen = 'gate-' + name in worldState
         wallBroken = 'wall-' + name in worldState
         self.lanterns = []
+        self.pickups = []
         self.spikes = []
         self.doors = {}
         self.enemySpawns = []
@@ -49,6 +51,9 @@ class Room:
                         self.tiles[row][col] = AIR
                     else:
                         self.wallTiles.append((col, row))
+                elif tile in PICKUP_CHARS:
+                    ability = PICKUP_CHARS[tile]
+                    self.pickups.append(AbilityPickup(col, row, ability))
                 elif tile == LANTERN:
                     self.lanterns.append(Lantern(col, row))
                 elif tile == SPIKE:

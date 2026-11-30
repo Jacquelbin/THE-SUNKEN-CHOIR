@@ -1,5 +1,7 @@
 from cmu_graphics import drawCircle, drawPolygon, drawRect, drawLine
 from constants import TILE, LANTERN_COLOR, LANTERN_POST_COLOR, LEVER_COLOR, GATE_COLOR
+from math import sin
+from constants import PICKUP_SIZE, PICKUP_COLOR, PICKUP_BOB
 
 
 class Lantern:
@@ -50,3 +52,22 @@ class Lever:
         drawLine(x, y - 4, handleX, y - 21, fill=GATE_COLOR, lineWidth=4)
         drawCircle(handleX, y - 21, 4, fill=LEVER_COLOR)
         drawRect(x - 9, y - 6, 18, 6, fill=GATE_COLOR)
+
+class AbilityPickup:
+    def __init__(self, col, row, ability):
+        self.ability = ability
+        self.x = col * TILE
+        self.y = row * TILE
+        self.width = TILE
+        self.height = TILE
+    
+    def draw(self, camera, stepCount):
+        """Bob the diamond while keeping its touch area fixed."""
+        x = self.x + TILE / 2 - camera.x
+        y = self.y + TILE / 2 - camera.y
+        y += sin(stepCount * 0.08) * PICKUP_BOB
+
+        r = PICKUP_SIZE / 2
+        drawCircle(x, y, r + 6, fill = PICKUP_COLOR, opacity = 25)
+        drawPolygon(x, y - r, x + r, y, x, y + r, x - r, y,
+                    fill = PICKUP_COLOR)

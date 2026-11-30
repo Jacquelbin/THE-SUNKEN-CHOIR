@@ -119,3 +119,19 @@ DASH_COOLDOWN = 24
 # 11 x 12 = 132, hence when no obstacles, dash distance around 4
 
 AIR_JUMPS = 1
+
+PICKUP_CHARS = {'*': 'dash', '+': 'doubleJump'}
+
+ABILITY_MESSAGES = {
+    'dash': 'DASH learned: press K or C',
+    'doubleJump': 'DOUBLE JUMP learned: press jump again in mid-air',
+}
+
+PICKUP_SIZE = 20
+PICKUP_COLOR = rgb(255, 177, 95)
+PICKUP_BOB = 4
+PICKUP_FREEZE_FRAMES = 30
+
+MESSAGE_FRAMES = 180
+MESSAGE_FADE_FRAMES = 30
+MESSAGE_COLOR = rgb(255, 235, 198)
