@@ -64,8 +64,8 @@ class Room:
     
     def draw(self, camera):
         """Draw the visible part of the mutable map."""
-        firstCol = int(camera.x // TILE)
-        firstRow = int(camera.y // TILE)
+        firstCol = max(0, int(camera.x // TILE))
+        firstRow = max(0, int(camera.y // TILE))
         
 
         """range() stops before these indices"""
@@ -95,6 +95,12 @@ class Room:
             for col, row in self.gateTiles:
                 if firstCol <= col < endCol and firstRow <= row < endRow:
                     self.drawBars(col * TILE - camera.x, row * TILE - camera.y, shift)
+
+    def setDoorLocked(self, letter, locked):
+        col, bottomRow = self.doors[letter]
+        tile = GATE if locked else letter
+        self.tiles[bottomRow][col] = tile
+        self.tiles[bottomRow - 1][col] = tile
 
     def drawBars(self, x, y, shift):
         """Retract the bars behind the left edge of their tile."""

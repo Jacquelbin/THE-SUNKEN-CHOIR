@@ -7,7 +7,7 @@ from constants import (
     SCREEN_WIDTH, SCREEN_HEIGHT, BACKGROUND_COLOR,
     JUMP_KEYS, TILE, COYOTE_FRAMES,
     ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT, BOSS_PROJECTILE_DAMAGE,
-    PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS,
+    PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS, BOSS_DEFEAT_STOP,
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
     DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS,
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
@@ -35,8 +35,14 @@ def onAppStart(app):
 def loadEnemies(app):
     """Build fresh enemies from the current room's spawn markers."""
     app.enemies = []
+    app.boss = None
+    app.arenaLocked = False
     for char, col, row in app.room.enemySpawns:
+        if char == 'b' and 'boss-defeated' in app.worldState:
+            continue
         enemy = makeEnemy(char, col, row)
+        if isinstance(enemy, Boss):
+            app.boss = enemy
         app.enemies.append(enemy)
 
 def respawn(app):
@@ -75,10 +81,8 @@ def redrawAll(app):
     app.player.draw(app.camera, app.stepCount)
     drawHud(app)
 
-    for enemy in app.enemies:
-        if isinstance(enemy, Boss) and enemy.isAlive():
-            drawBossBar(enemy)
-            break
+    if app.boss is not None and app.boss.health > 0:
+        drawBossBar(app.boss)
 
 def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
@@ -121,10 +125,15 @@ def onStep(app):
     app.enemies = [enemy for enemy in app.enemies if enemy.isAlive()]
 
     slash = app.player.update(app.room)
+    if app.boss and not app.arenaLocked and app.player.x + app.player.width / 2 >= 4 * TILE:
+        lockArena(app)
     for enemy in app.enemies:
+        if enemy is app.boss and not app.arenaLocked:
+            continue
         enemy.update(app.room, app.player)
 
     updateAttack(app, slash)
+    updateBossEvents(app)
     checkContact(app)
     if not checkSpikes(app):
         updateSafeGround(app)
@@ -149,6 +158,28 @@ def onStep(app):
     else:
         app.camera.follow(app.player, app.room)
 
+def lockArena(app):
+    app.room.setDoorLocked('C', True)
+    app.arenaLocked = True
+    showMessage(app, 'The Choirmaster rises')
+
+
+def updateBossEvents(app):
+    boss = app.boss
+    if boss is None:
+        return
+    if boss.roared:
+        app.camera.shake(2 * SHAKE_FRAMES, 2 * SHAKE_STRENGTH)
+        boss.roared = False
+    if not boss.isAlive():
+        app.worldState.add('boss-defeated')
+        app.room.setDoorLocked('C', False)
+        app.arenaLocked = False
+        app.enemies.remove(boss)
+        app.boss = None
+        showMessage(app, 'Victory! The Choirmaster has fallen.')
+
+
 def onKeyHold(app, keys):
     leftHeld = 'left' in keys or 'a' in keys
     rightHeld = 'right' in keys or 'd' in keys
@@ -168,7 +199,15 @@ def onKeyRelease(app, key):
         app.player.releaseJump()
 
 def onKeyPress(app, key):
-    if key == UNLOCK_ALL_KEY:
+    if key in ('4', '5'):
+        if app.room.name != 'choirHall' and (key == '4' or 'boss-defeated' not in app.worldState):
+            enterRoom(app, 'choirHall', 'C')
+        if key == '5' and app.boss and app.boss.phase == 1 and app.boss.health > 0:
+            if not app.arenaLocked:
+                lockArena(app)
+            app.boss.health = app.boss.maxHealth // 2
+            app.boss.startPhaseTwo()
+    elif key == UNLOCK_ALL_KEY:
         app.abilities.add('dash')
         app.abilities.add('doubleJump')
     elif key in JUMP_KEYS:
@@ -188,9 +227,16 @@ def updateAttack(app, slash):
 
     for enemy in app.enemies:
         if enemy not in player.alreadyHit and boxesOverlap(slash, enemy):
-            enemy.takeHit(PLAYER_DAMAGE, playerCenterX)
+            if enemy is app.boss and not app.arenaLocked:
+                continue
+            result = enemy.takeHit(PLAYER_DAMAGE, playerCenterX)
+            if result is False:
+                continue
             player.alreadyHit.add(enemy)
             app.hitStopTimer = HIT_STOP_FRAMES
+            if enemy is app.boss and enemy.health == 0:
+                app.hitStopTimer = BOSS_DEFEAT_STOP
+                app.camera.shake(3 * SHAKE_FRAMES, 2 * SHAKE_STRENGTH)
 
     room = app.room
     for lever in room.levers:

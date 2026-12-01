@@ -52,6 +52,9 @@ class Camera:
 
             maxX = max(0, room.pixelWidth - SCREEN_WIDTH)
             maxY = max(0, room.pixelHeight - SCREEN_HEIGHT)
-            self.x = min(max(self.x, 0), maxX)
-            self.y = min(max(self.y, 0), maxY)
+            # A single-screen arena has no scroll range to absorb the shake.
+            if maxX > 0:
+                self.x = min(max(self.x, 0), maxX)
+            if maxY > 0:
+                self.y = min(max(self.y, 0), maxY)
 

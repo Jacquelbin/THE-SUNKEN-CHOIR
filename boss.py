@@ -7,7 +7,8 @@ from constants import (
     BOSS_IDLE_FRAMES, BOSS_WINDUP_FRAMES, BOSS_ATTACK_FRAMES,
     BOSS_RECOVER_FRAMES, BOSS_ATTACKS, FLASH_FRAMES, ANIMATION_TICKS,
     TILE, GRAVITY, BOSS_LEAP_SPEED, BOSS_CHARGE_SPEED, BOSS_WAVE_SPEED,
-    BOSS_NOTE_SPEED, BOSS_NOTE_SPACING,
+    BOSS_NOTE_SPEED, BOSS_NOTE_SPACING, BOSS_ROAR_FRAMES, BOSS_DEFEAT_FRAMES,
+    BOSS_SECOND_WAVE_DELAY, BOSS_PHASE2_WAVE_HEIGHT, BOSS_PHASE2_TIME_SCALE,
 )
 
 class Projectile(Box):
@@ -28,7 +29,8 @@ class Projectile(Box):
         return not room.isSolidAt(self.x + self.width / 2, self.y + self.height - 1)
 
     def draw(self, camera):
-        drawImage(self.path, self.x - camera.x, self.y - camera.y)
+        drawImage(self.path, self.x - camera.x, self.y - camera.y,
+                  width=self.width, height=self.height)
 
 
 class Boss(Enemy):
@@ -37,6 +39,8 @@ class Boss(Enemy):
                          None, BOSS_CONTACT_DAMAGE)
         self.maxHealth = BOSS_HEALTH
         self.phase = 1
+        self.roared = False
+        self.secondWaveTimer = 0
         self.facing = -1
         self.attack = None 
         self.projectiles = []
@@ -45,6 +49,8 @@ class Boss(Enemy):
         self.enterState('idle', BOSS_IDLE_FRAMES)
     
     def enterState(self, name, frames):
+        if self.phase == 2 and name in ('windup', 'recover'):
+            frames = round(frames * BOSS_PHASE2_TIME_SCALE)
         self.state = name
         self.stateTimer = frames
 
@@ -59,14 +65,19 @@ class Boss(Enemy):
         self.lastAttack = self.attack
     
     def aimNotes(self, room, player):
-        """Mark three landing spots when the windup starts."""
+        """Keep the aimed note and fit the rest of the pattern inside the arena."""
         center = player.x + player.width / 2
         floor = self.y + self.height
         self.noteTargets = []
-        for offset in (-BOSS_NOTE_SPACING, 0, BOSS_NOTE_SPACING):
-            x = center + offset
-            if TILE + 7 <= x <= room.pixelWidth - TILE - 7:
-                self.noteTargets.append((x, floor))
+        count = 5 if self.phase == 2 else 3
+        center = max(TILE + 7, min(center, room.pixelWidth - TILE - 7))
+        first = center - (count // 2) * BOSS_NOTE_SPACING
+        while first < TILE + 7:
+            first += BOSS_NOTE_SPACING
+        while first + (count - 1) * BOSS_NOTE_SPACING > room.pixelWidth - TILE - 7:
+            first -= BOSS_NOTE_SPACING
+        for i in range(count):
+            self.noteTargets.append((first + i * BOSS_NOTE_SPACING, floor))
 
     def startAttack(self, player):
         self.enterState('attack', BOSS_ATTACK_FRAMES)
@@ -89,16 +100,28 @@ class Boss(Enemy):
 
     def sendWaves(self):
         floor = self.y + self.height
+        height = BOSS_PHASE2_WAVE_HEIGHT if self.phase == 2 else 12
         for direction, side in [(-1, 'l'), (1, 'r')]:
             x = self.x - 24 if direction == -1 else self.x + self.width
             self.projectiles.append(Projectile(
-                x, floor - 12, 24, 12, direction * BOSS_WAVE_SPEED, 0,
+                x, floor - height, 24, height, direction * BOSS_WAVE_SPEED, 0,
                 f'images/boss/shockwave_{side}.png'))
 
     def update(self, room, player):
         self.flashTimer = max(0, self.flashTimer - 1)
         self.projectiles = [shot for shot in self.projectiles if shot.update(room)]
         self.stateTimer -= 1
+
+        if self.state in ('roar', 'defeat'):
+            self.applyPhysics(room)
+            if self.state == 'roar' and self.stateTimer == 0:
+                self.enterState('idle', BOSS_IDLE_FRAMES)
+            return
+
+        if self.secondWaveTimer > 0:
+            self.secondWaveTimer -= 1
+            if self.secondWaveTimer == 0:
+                self.sendWaves()
 
         if self.state == 'idle':
             playerCenter = player.x + player.width / 2
@@ -121,6 +144,8 @@ class Boss(Enemy):
                 finished = onFloor
                 if onFloor:
                     self.sendWaves()
+                    if self.phase == 2:
+                        self.secondWaveTimer = BOSS_SECOND_WAVE_DELAY
             elif self.attack == 'charge':
                 edge = max(TILE, min(self.x, room.pixelWidth - TILE - self.width))
                 finished = finished or hitWall or edge != self.x
@@ -137,11 +162,39 @@ class Boss(Enemy):
 
     def takeHit(self, damage, fromX):
         """Lose health and flash while holding position."""
+        if self.state in ('roar', 'defeat'):
+            return False
         self.health = max(0, self.health - damage)
         self.flashTimer = FLASH_FRAMES
+        if self.health == 0:
+            self.interruptAttack()
+            self.contactDamage = 0
+            self.enterState('defeat', BOSS_DEFEAT_FRAMES)
+        elif self.phase == 1 and self.health <= self.maxHealth / 2:
+            self.startPhaseTwo()
+        return True
+
+    def interruptAttack(self):
+        self.vx = self.vy = 0
+        self.flashTimer = self.secondWaveTimer = 0
+        self.projectiles = []
+        self.noteTargets = []
+
+    def startPhaseTwo(self):
+        self.interruptAttack()
+        self.phase = 2
+        self.roared = True
+        self.enterState('roar', BOSS_ROAR_FRAMES)
+
+    def isAlive(self):
+        return self.state != 'defeat' or self.stateTimer > 0
     
     def poseName(self, stepCount):
         """Return the sprite pose for the current state and attack."""
+        if self.state == 'roar':
+            return 'singWindup'
+        if self.state == 'defeat':
+            return 'defeat'
         if self.state == 'idle':
             frame = (stepCount // ANIMATION_TICKS['idle']) % 2
             return f'idle_{frame}'
