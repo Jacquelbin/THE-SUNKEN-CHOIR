@@ -6,19 +6,21 @@ from room_data import ROOMS, DOOR_LINKS, START_COL, START_ROW
 from constants import (
     SCREEN_WIDTH, SCREEN_HEIGHT, BACKGROUND_COLOR,
     JUMP_KEYS, TILE, COYOTE_FRAMES,
-    ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT,
+    ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT, BOSS_PROJECTILE_DAMAGE,
     PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS,
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
     DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS,
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
 )
-from enemies import makeEnemy
+from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
-from ui import drawHud
+from ui import drawHud, drawBossBar
+from boss import Boss
 
 
 
 def onAppStart(app):
+    ENEMY_TYPES['b'] = Boss
     app.title = 'THE SUNKEN CHOIR'
     app.stepsPerSecond = 60
     app.worldState = set()
@@ -72,6 +74,11 @@ def redrawAll(app):
 
     app.player.draw(app.camera, app.stepCount)
     drawHud(app)
+
+    for enemy in app.enemies:
+        if isinstance(enemy, Boss) and enemy.isAlive():
+            drawBossBar(enemy)
+            break
 
 def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
@@ -252,16 +259,31 @@ def checkContact(app):
     """Apply contact damage from the first living enemy that hurts the player."""
     player = app.player
 
+    if app.room.overlapsSpike(player):
+        return
+
     for enemy in app.enemies:
-        if enemy.isAlive() and enemy.contactDamage > 0 and boxesOverlap(player, enemy):
-            if app.room.overlapsSpike(player):
-                return  # Let the spike handle damage and repositioning this step.
-            enemyCenterX = enemy.x + enemy.width / 2
-            if player.takeDamage(enemy.contactDamage, enemyCenterX):
-                app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
-                app.hitStopTimer = HURT_STOP_FRAMES
-                return
-    
+        if not enemy.isAlive():
+            continue
+        shot = None
+        if isinstance(enemy, Boss):
+            shot = enemy.touchingProjectile(player)
+        if shot is not None:
+            damage = BOSS_PROJECTILE_DAMAGE
+            sourceX = shot.x + shot.width / 2
+        elif enemy.contactDamage > 0 and boxesOverlap(player, enemy):
+            damage = enemy.contactDamage
+            sourceX = enemy.x + enemy.width / 2
+        else:
+            continue
+
+        if player.takeDamage(damage, sourceX):
+            if shot is not None:
+                enemy.projectiles.remove(shot)
+            app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
+            app.hitStopTimer = HURT_STOP_FRAMES
+            return
+
 
 runApp(width = SCREEN_WIDTH, height = SCREEN_HEIGHT)
 
