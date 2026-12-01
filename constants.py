@@ -135,3 +135,29 @@ PICKUP_FREEZE_FRAMES = 30
 MESSAGE_FRAMES = 180
 MESSAGE_FADE_FRAMES = 30
 MESSAGE_COLOR = rgb(255, 235, 198)
+
+ANIMATION_TICKS = {
+    'idle': 30,
+    'run': 6,
+    'walk': 12,
+    'fly': 8,
+}
+
+PLAYER_FRAME_COUNTS = {
+    'idle': 2,
+    'run': 4,
+    'jump': 1,
+    'fall': 1,
+    'attack': 1,
+    'hurt': 1,
+    'dash': 1,
+}
+
+CRAWLER_FRAME_COUNTS = {'walk': 2}
+WISP_FRAME_COUNTS = {'fly': 3}
+CHARGER_FRAME_COUNTS = {
+    'walk': 2,
+    'windup': 1,
+    'charge': 1,
+    'recover': 1,
+}
