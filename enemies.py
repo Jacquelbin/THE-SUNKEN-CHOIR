@@ -1,4 +1,4 @@
-from cmu_graphics import drawRect, drawLabel, drawCircle
+from cmu_graphics import drawRect, drawLabel, drawImage
 from collision import moveAndCollideX, moveAndCollideY
 from constants import (
     DUMMY_WIDTH, DUMMY_HEIGHT, DUMMY_COLOR, DUMMY_HEALTH,
@@ -13,9 +13,11 @@ from constants import (
     CHARGER_PATROL_SPEED, CHARGER_CHARGE_SPEED,
     CHARGER_SIGHT_RANGE, CHARGER_SIGHT_HEIGHT,
     WINDUP_FRAMES, CHARGE_FRAMES, RECOVER_FRAMES,
+    ANIMATION_TICKS, 
 
 )
 from math import hypot
+from sprites import SPRITES, pickFrame
 
 class Enemy:
     def __init__(self, x, y, width, height, health, color, contactDamage = 0):
@@ -32,6 +34,8 @@ class Enemy:
         self.flashTimer = 0
         self.knockbackTimer = 0
         self.usesGravity = True
+        self.spriteName = None
+        self.direction = None
 
     def takeHit(self, damage, fromX):
         """Lose health and move away from the attacker's center."""
@@ -82,17 +86,37 @@ class Enemy:
         probeY = feet + 1
         return room.isSolidAt(probeX, probeY)
 
-    def draw(self, camera):
-        screenX = self.x - camera.x
-        screenY = self.y - camera.y
+    def useFlashFrame(self):
+        return self.flashTimer > 0
+    
+    def draw(self, camera, stepCount):
+        """Draw the enemy and keep its health label above the hitbox."""
+        x = self.x - camera.x
+        y = self.y - camera.y
+        centerX = x + self.width / 2
+        bottom = y + self.height
 
-        color = self.color
-        if self.flashTimer > 0:
-            color = FLASH_COLOR
+        if self.spriteName is None:
+            color = FLASH_COLOR if self.useFlashFrame() else self.color
+            drawRect(x, y, self.width, self.height, fill = color)
+        else:
+            animation = self.animationName()
+            key = animation
+            if self.useFlashFrame():
+                key += '_flash'
 
-        drawRect(screenX, screenY, self.width, self.height, fill=color)
-        drawLabel(str(self.health), screenX + self.width / 2, screenY - 10,
-                  fill='white')
+            direction = None
+            if self.direction == 1:
+                direction = 'r'
+            elif self.direction == -1:
+                direction = 'l'
+
+            frames = SPRITES[self.spriteName][key][direction]
+            ticks = ANIMATION_TICKS.get(animation, 1)
+            path = pickFrame(frames, stepCount, ticks)
+            drawImage(path, centerX, bottom, align = 'bottom')
+
+        drawLabel(str(self.health), centerX, y - 10, fill = 'white')                    
 
     def isAlive(self):
         return self.health > 0
@@ -110,6 +134,7 @@ class Crawler(Enemy):
         super().__init__(x, y, CRAWLER_WIDTH, CRAWLER_HEIGHT,
                          CRAWLER_HEALTH, CRAWLER_COLOR, CONTACT_DAMAGE)
         self.direction = 1
+        self.spriteName = 'crawler'
 
     
 
@@ -131,18 +156,8 @@ class Crawler(Enemy):
         if hitWall or (onFloor and not self.groundAhead(room, self.direction)):
             self.direction *= -1
     
-    def draw(self, camera):
-        """Draw an eye on the side the crawler is facing."""
-        """Place the 3-pixel-wide eye 3 pixels inside the edge the crawler is facing."""
-        super().draw(camera)
-        
-        if self.direction == 1:
-            eyeX = self.x + self.width - 6
-        else:
-            eyeX = self.x + 3
-
-        drawRect(eyeX - camera.x, self.y + 4 - camera.y,
-                 3, 3, fill='black')
+    def animationName(self):
+        return 'walk'
 
 class Wisp(Enemy):
     """Hover in place and accelerate toward a nearby player."""
@@ -151,6 +166,7 @@ class Wisp(Enemy):
         super().__init__(x, y, WISP_SIZE, WISP_SIZE,
                         WISP_HEALTH, WISP_COLOR, CONTACT_DAMAGE)
         self.usesGravity = False
+        self.spriteName = 'wisp'
     
     def update(self, room, player):
         self.flashTimer = max(0, self.flashTimer - 1)
@@ -178,15 +194,8 @@ class Wisp(Enemy):
         self.applyPhysics(room)
         self.knockbackTimer = max(0, self.knockbackTimer - 1)
 
-    def draw(self, camera):
-        """Draw the wisp at the center of its collision box."""
-        centerX = self.x + self.width / 2 - camera.x
-        centerY = self.y + self.height / 2 - camera.y
-        color = FLASH_COLOR if self.flashTimer > 0 else self.color
-        
-        drawCircle(centerX, centerY, self.width / 2, fill=color)
-        drawLabel(str(self.health), centerX, centerY - self.height / 2 - 10,
-                 fill='white')
+    def animationName(self):
+        return 'fly'
 
 class Charger(Enemy):
     """Patrol, warn the player, charge, then pause to recover."""
@@ -195,6 +204,7 @@ class Charger(Enemy):
         super().__init__(x, y, CHARGER_WIDTH, CHARGER_HEIGHT,
                         CHARGER_HEALTH, CHARGER_COLOR, CONTACT_DAMAGE)
         self.direction = 1
+        self.spriteName = 'charger'
         self.enterState('patrol', 0)
     
     def enterState(self, name, frames):
@@ -277,24 +287,17 @@ class Charger(Enemy):
         else:
             super().takeHit(damage, fromX)
 
-    def draw(self, camera):
-        """Show the charge direction, windup flash, and recovery state."""
-        x = self.x - camera.x
-        y = self.y - camera.y
-        color = self.color
+    def animationName(self):
+        if self.state == 'patrol':
+            return 'walk'
+        return self.state
 
+    def useFlashFrame(self):
         if self.flashTimer > 0:
-            color = FLASH_COLOR
-        elif self.state == 'windup' and (self.stateTimer // 4) % 2 == 0:
-            color = 'white'
-        elif self.state == 'recover':
-            color = 'dimGray'
-
-        drawRect(x, y, self.width, self.height, fill=color)
-
-        eyeX = x + self.width - 7 if self.direction == 1 else x + 3
-        drawRect(eyeX, y + 5, 4, 3, fill='black')
-        drawLabel(str(self.health), x + self.width / 2, y - 10, fill='white')
+            return True
+        return self.state == 'windup' and (self.stateTimer // 4) % 2 == 0
+        # Integer division groups the timer into blocks of 4 steps, 
+        # and % 2 alternates between the flash and normal sprites.
 
 
 ENEMY_TYPES = {

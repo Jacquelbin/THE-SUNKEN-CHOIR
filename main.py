@@ -68,9 +68,9 @@ def redrawAll(app):
             pickup.draw(app.camera, app.stepCount)
 
     for enemy in app.enemies:
-        enemy.draw(app.camera)
+        enemy.draw(app.camera, app.stepCount)
 
-    app.player.draw(app.camera)
+    app.player.draw(app.camera, app.stepCount)
     drawHud(app)
 
 def enterRoom(app, roomName, doorLetter):

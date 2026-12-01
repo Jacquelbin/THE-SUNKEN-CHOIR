@@ -1,4 +1,4 @@
-from cmu_graphics import drawRect, drawOval
+from cmu_graphics import drawImage, drawOval
 from collision import Box, moveAndCollideX, moveAndCollideY
 from constants import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_COLOR,
@@ -8,9 +8,11 @@ from constants import (
     ATTACK_FRAMES, ATTACK_COOLDOWN, SLASH_WIDTH, SLASH_HEIGHT, SLASH_COLOR,
     SPIKE_DAMAGE, MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
     HURT_KNOCKBACK_X, HURT_KNOCKBACK_Y, HURT_STUN_FRAMES,
-    DASH_SPEED, DASH_FRAMES, AIR_JUMPS, DASH_COOLDOWN
+    DASH_SPEED, DASH_FRAMES, AIR_JUMPS, DASH_COOLDOWN,
+    ANIMATION_TICKS,
 )
 from math import ceil
+from sprites import SPRITES, pickFrame
 
 class Player:
     def __init__(self, x, y, abilities):
@@ -47,17 +49,40 @@ class Player:
         self.masks = MAX_MASKS
         self.invincibleTimer = 0
         self.hurtTimer = 0
+    
+    def animationName(self):
+        """Choose the player's most important visible action."""
+        if self.hurtTimer > 0:
+            return 'hurt'
+        if self.dashTimer > 0:
+            return 'dash'
+        if self.currentSlash is not None:
+            return 'attack'
+        if not self.onGround:
+            if self.vy < 0:
+                return 'jump'
+            return 'fall'
+        if self.vx != 0:
+            return 'run'
+        return 'idle'
 
-    def draw(self, camera):
-        """Draw the player and the slash used for this frame's hit check."""
-        screenX = self.x - camera.x
-        screenY = self.y - camera.y
+    def draw(self, camera, stepCount):
+        """Draw the current pose with its feet anchored to the hitbox."""
         blinkOff = (
             self.invincibleTimer > 0
             and (self.invincibleTimer // BLINK_FRAMES) % 2 == 1
         )
+
         if not blinkOff:
-            drawRect(screenX, screenY, self.width, self.height, fill=PLAYER_COLOR)
+            animation = self.animationName()
+            direction = 'r' if self.facing == 1 else 'l'
+            frames = SPRITES['player'][animation][direction]
+            ticks = ANIMATION_TICKS.get(animation, 1)
+            path = pickFrame(frames, stepCount, ticks)
+
+            centerX = self.x + self.width / 2 - camera.x
+            bottom = self.y + self.height - camera.y
+            drawImage(path, centerX, bottom, align='bottom')
 
         slash = self.currentSlash
         if slash is not None:

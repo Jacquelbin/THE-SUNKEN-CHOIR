@@ -1,7 +1,7 @@
-from cmu_graphics import drawRect, drawPolygon, drawLine
+from cmu_graphics import drawRect, drawImage, drawLine
 from collision import Box, boxesOverlap
 from mechanisms import Lantern, Lever, AbilityPickup
-from constants import LANTERN, SPIKE, SPIKE_COLOR, SPIKE_INSET
+from constants import LANTERN, SPIKE, SPIKE_IMAGE, SPIKE_INSET
 from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT, DOOR_CHARS, ENEMY_CHARS
 from constants import AIR, BREAKABLE, GATE, LEVER, SOLID_TILES, CRACK_COLOR, GATE_COLOR, GATE_SLIDE_FRAMES
 from math import ceil
@@ -88,10 +88,7 @@ class Room:
                     drawLine(screenX + 17, screenY + 14, screenX + 12, screenY + 24,
                              fill=CRACK_COLOR, lineWidth=2)
                 elif tile == SPIKE:
-                    bottom = screenY + TILE
-                    for x in (screenX, screenX + TILE / 2):
-                        drawPolygon(x, bottom, x + TILE / 4, screenY + TILE / 4,
-                                    x + TILE / 2, bottom, fill=SPIKE_COLOR)
+                    drawImage(SPIKE_IMAGE, screenX, screenY)
 
         if self.gateSlideTimer > 0:
             shift = TILE * (1 - self.gateSlideTimer / GATE_SLIDE_FRAMES)
@@ -142,7 +139,7 @@ class Room:
         row = int(y // TILE)
         return self.tileAt(col, row) in SOLID_TILES
 
-
+    # Written by me; indentation fixed by the Kiro assistant (Claude Sonnet 4.5)
     def doorAt(self, x, y):
         """Return the door letter at a world pixel, or None."""
                 

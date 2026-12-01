@@ -1,3 +1,5 @@
+# Starting values for screen size, tile size and colors suggested by Claude (claude.ai); 
+# the rest written and tuned by me.
 from cmu_graphics import rgb # instead of *, only take what you use
 
 SCREEN_WIDTH = 1024
@@ -10,7 +12,7 @@ ROCK_COLOR = rgb(60, 70, 95)
 SOLID = '#'
 AIR = '.'
 SPIKE = '^'
-SPIKE_COLOR = rgb(215, 75, 85)
+SPIKE_IMAGE = 'images/objects/spike.png'
 SPIKE_DAMAGE = 1
 SPIKE_INSET = 5
 DOOR_CHARS = 'A'
