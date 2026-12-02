@@ -71,7 +71,7 @@ HALL = makeRoom(
         (LANTERN, 4, 16),
         ('c', 12, 16),
         ('c', 30, 16),
-        ('w', 22, 8),
+        ('w', 26, 8),
         ('c', 52, 16),
         (LEVER, 34, 16),
 
@@ -140,11 +140,11 @@ SHRINE = makeRoom(
 
 ALCOVE = makeRoom(
     cols=32, rows=18,
-    platforms=[],
+    platforms=[(16, 25, 5)],
     markers=[
         ('F', 0, 15), ('F', 0, 16),
         (LANTERN, 5, 16),
-        ('c', 25, 16),
+        ('c', 27, 15),
         ('H', 31, 15), ('H', 31, 16),
     ],
     spikes=[(16, 12, 8)],
