@@ -37,4 +37,9 @@ Source: Hollow Knight (Team Cherry) and Celeste (Maddy Makes Games)
 Description: Design inspiration only (metroidvania structure, coyote time,
 jump buffering). No assets or code used.
 ###############################################
-
+Source: "Coin Pickup Sound" by Davidsraba, Freesound, June 6, 2016
+Link: https://freesound.org/people/Davidsraba/sounds/347172/
+License: Creative Commons Zero (CC0 1.0)
+Description: Used for collecting gold notes. The official high-quality
+MP3 preview was converted to PCM WAV and saved as note_tick.wav.
+###############################################

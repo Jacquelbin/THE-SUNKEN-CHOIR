@@ -189,3 +189,41 @@ BOSS_DEFEAT_STOP = 18
 BOSS_SECOND_WAVE_DELAY = 20
 BOSS_PHASE2_WAVE_HEIGHT = 88
 BOSS_PHASE2_TIME_SCALE = 0.7
+
+NOTE_IMAGE = 'images/hud/note_coin.png'
+MASK_FULL_IMAGE = 'images/hud/mask_full.png'
+MASK_EMPTY_IMAGE = 'images/hud/mask_empty.png'
+
+NOTE_SIZE = 16
+NOTE_POP_SPEED = 4
+NOTE_MAGNET_RANGE = 80
+NOTE_MAGNET_SPEED = 6
+NOTE_POP_FRAMES = 8
+WALL_CACHE_NOTES = 15
+
+HUD_LEFT = 16
+HUD_TOP = 13
+HUD_MASK_SPACING = 26
+HUD_NOTES_Y = 48
+
+MERCHANT_MARKER = 'm'
+MERCHANT_WIDTH = 32
+MERCHANT_HEIGHT = 40
+MERCHANT_IMAGE = 'images/shop/merchant_idle'
+STALL_IMAGE = 'images/shop/stall.png'
+TALK_RANGE = 48
+TALK_KEYS = ('down', 's')
+
+PORTRAIT_IMAGE = 'images/shop/merchant_portrait.png'
+PORTRAIT_SIZE = 64
+TYPE_SPEED = 1
+
+MERCHANT_INTRO = [
+    "Quiet feet. I almost missed you.",
+    "Hear those notes when a creature falls?",
+    "Bring them here. I take them in trade.",
+]
+
+MERCHANT_GREETING = [
+    "Back again? Let me hear what you found.",
+]

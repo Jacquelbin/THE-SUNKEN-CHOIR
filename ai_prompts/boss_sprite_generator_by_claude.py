@@ -10,6 +10,7 @@ Run:  python3 make_boss.py OUTPUT_FOLDER
 """
 import sys
 import os
+from PIL import Image
 from make_sprites import PALETTE, blank, stamp, toImage, flashVersion
 
 PALETTE.update({
@@ -192,7 +193,7 @@ def saveBoth(canvas, folder, name):
     os.makedirs(folder, exist_ok=True)
     image = toImage(canvas)
     image.save(os.path.join(folder, f'{name}_r.png'))
-    image.transpose(1).save(os.path.join(folder, f'{name}_l.png'))  # mirror
+    image.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(folder, f'{name}_l.png'))
 
 
 # ---------------------------------------------------------------- effects
@@ -222,7 +223,7 @@ def makeEffects(folder):
     wave = blank(12, 6)
     stamp(wave, SHOCKWAVE, 0, 0)
     toImage(wave).save(os.path.join(folder, 'shockwave_r.png'))
-    toImage(wave).transpose(1).save(os.path.join(folder, 'shockwave_l.png'))
+    toImage(wave).transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(folder, 'shockwave_l.png'))
     note = blank(7, 9)
     stamp(note, NOTE, 0, 0)
     toImage(note).save(os.path.join(folder, 'note.png'))

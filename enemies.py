@@ -20,6 +20,9 @@ from math import hypot
 from sprites import SPRITES, pickFrame
 
 class Enemy:
+
+    noteValue = 0
+
     def __init__(self, x, y, width, height, health, color, contactDamage = 0):
         self.x = x
         self.y = y
@@ -128,6 +131,9 @@ class Dummy(Enemy):
                          DUMMY_HEALTH, DUMMY_COLOR, CONTACT_DAMAGE)
 
 class Crawler(Enemy):
+
+    noteValue = 2
+
     """Patrol a floor or platform and turn before walking off its edge."""
 
     def __init__(self, x, y):
@@ -160,6 +166,9 @@ class Crawler(Enemy):
         return 'walk'
 
 class Wisp(Enemy):
+
+    noteValue = 2
+
     """Hover in place and accelerate toward a nearby player."""
 
     def __init__(self, x, y):
@@ -198,6 +207,9 @@ class Wisp(Enemy):
         return 'fly'
 
 class Charger(Enemy):
+
+    noteValue = 4
+    
     """Patrol, warn the player, charge, then pause to recover."""
 
     def __init__(self, x, y):

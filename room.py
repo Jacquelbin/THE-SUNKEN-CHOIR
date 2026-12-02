@@ -6,6 +6,8 @@ from constants import TILE, SOLID, ROCK_COLOR, SCREEN_WIDTH, SCREEN_HEIGHT, DOOR
 from constants import AIR, BREAKABLE, GATE, LEVER, SOLID_TILES, CRACK_COLOR, GATE_COLOR, GATE_SLIDE_FRAMES
 from math import ceil
 from constants import PICKUP_CHARS
+from merchant import Merchant
+from constants import MERCHANT_MARKER
 
 class Room:
     def __init__(self, layout, name, worldState):
@@ -27,6 +29,7 @@ class Room:
         gateOpen = 'gate-' + name in worldState
         wallBroken = 'wall-' + name in worldState
         self.lanterns = []
+        self.merchant = None
         self.pickups = []
         self.spikes = []
         self.doors = {}
@@ -54,6 +57,9 @@ class Room:
                 elif tile in PICKUP_CHARS:
                     ability = PICKUP_CHARS[tile]
                     self.pickups.append(AbilityPickup(col, row, ability))
+                elif tile == MERCHANT_MARKER:
+                    self.merchant = Merchant(col, row)
+                    self.tiles[row][col] = AIR
                 elif tile == LANTERN:
                     self.lanterns.append(Lantern(col, row))
                 elif tile == SPIKE:

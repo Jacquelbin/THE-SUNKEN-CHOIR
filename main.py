@@ -11,11 +11,15 @@ from constants import (
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
     DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS,
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
+    WALL_CACHE_NOTES, MERCHANT_INTRO, MERCHANT_GREETING,
+    TALK_KEYS
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
-from ui import drawHud, drawBossBar
+from ui import drawHud, drawBossBar, drawDialogue
 from boss import Boss
+from currency import Note
+from dialogue import Dialogue
 
 
 
@@ -25,9 +29,12 @@ def onAppStart(app):
     app.stepsPerSecond = 60
     app.worldState = set()
     app.abilities = set()
+    app.notes = 0
+    app.noteSound = Sound('note_tick.wav')
     app.stepCount = 0
     app.message = ''
     app.messageTimer = 0
+    app.dialogue = None
     app.camera = Camera()
     app.checkpoint = ('grotto', START_COL, START_ROW)
     respawn(app)
@@ -35,6 +42,7 @@ def onAppStart(app):
 def loadEnemies(app):
     """Build fresh enemies from the current room's spawn markers."""
     app.enemies = []
+    app.droppedNotes = []
     app.boss = None
     app.arenaLocked = False
     for char, col, row in app.room.enemySpawns:
@@ -64,6 +72,9 @@ def respawn(app):
 def redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
     app.room.draw(app.camera)
+    merchant = app.room.merchant
+    if merchant is not None:
+        merchant.draw(app.camera, app.stepCount, app.player)
     for lantern in app.room.lanterns:
         isLit = app.checkpoint == (app.room.name, lantern.col, lantern.row)
         lantern.draw(app.camera, isLit)
@@ -75,14 +86,24 @@ def redrawAll(app):
         if pickup.ability not in app.abilities:
             pickup.draw(app.camera, app.stepCount)
 
+    for note in app.droppedNotes:
+        note.draw(app.camera)
+
     for enemy in app.enemies:
         enemy.draw(app.camera, app.stepCount)
 
     app.player.draw(app.camera, app.stepCount)
+
+    if app.dialogue is None and merchant is not None and merchant.isNear(app.player):
+        merchant.drawPrompt(app.camera)
+
     drawHud(app)
 
     if app.boss is not None and app.boss.health > 0:
         drawBossBar(app.boss)
+
+    if app.dialogue is not None:
+        drawDialogue(app)
 
 def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
@@ -109,8 +130,46 @@ def enterRoom(app, roomName, doorLetter):
     player.safeX, player.safeY = player.x, player.y
     app.camera.snapTo(player, app.room)
 
+def dropNotes(app, centerX, centerY, count):
+    """Create one collectible for each note in the reward."""
+    for i in range(count):
+        app.droppedNotes.append(Note(centerX, centerY))
+
+def removeDeadEnemies(app):
+    """Pay each defeated enemy's reward before removing it."""
+    survivors = []
+    for enemy in app.enemies:
+        if enemy.isAlive():
+            survivors.append(enemy)
+        else:
+            centerX = enemy.x + enemy.width / 2
+            centerY = enemy.y + enemy.height / 2
+            dropNotes(app, centerX, centerY, enemy.noteValue)
+
+    app.enemies = survivors
+    
+def updateNotes(app):
+    """Collect overlapping notes and keep the others in the room."""
+    remaining = []
+    collected = 0
+
+    for note in app.droppedNotes:
+        note.update(app.room, app.player)
+        if note.popTimer == 0 and boxesOverlap(note, app.player):
+            collected += 1
+        else:
+            remaining.append(note)
+
+    app.droppedNotes = remaining
+    if collected > 0:
+        app.notes += collected
+        app.noteSound.play(restart=True)
 
 def onStep(app):
+    if app.dialogue is not None:
+        app.dialogue.update()
+        return
+
     app.stepCount += 1
     if app.messageTimer > 0:
         app.messageTimer -= 1
@@ -122,11 +181,12 @@ def onStep(app):
     if app.room.gateSlideTimer > 0:
         app.room.gateSlideTimer -= 1
 
-    app.enemies = [enemy for enemy in app.enemies if enemy.isAlive()]
+    removeDeadEnemies(app)
 
     slash = app.player.update(app.room)
     if app.boss and not app.arenaLocked and app.player.x + app.player.width / 2 >= 4 * TILE:
         lockArena(app)
+        
     for enemy in app.enemies:
         if enemy is app.boss and not app.arenaLocked:
             continue
@@ -142,6 +202,7 @@ def onStep(app):
         respawn(app)
         return
 
+    updateNotes(app)
     checkLanterns(app)
     checkPickups(app)
 
@@ -181,6 +242,8 @@ def updateBossEvents(app):
 
 
 def onKeyHold(app, keys):
+    if app.dialogue is not None:
+        return
     leftHeld = 'left' in keys or 'a' in keys
     rightHeld = 'right' in keys or 'd' in keys
 
@@ -193,12 +256,30 @@ def onKeyHold(app, keys):
 
 
 def onKeyRelease(app, key):
+    if app.dialogue is not None:
+        return
     if key in ('left', 'right', 'a', 'd'):
         app.player.inputDirection = 0
     elif key in JUMP_KEYS:
         app.player.releaseJump()
 
 def onKeyPress(app, key):
+    if app.dialogue is not None:
+        if key in TALK_KEYS and app.dialogue.advance():
+            app.dialogue = None
+        return
+    merchant = app.room.merchant
+    if key in TALK_KEYS and merchant is not None and merchant.isNear(app.player):
+        if 'met-merchant' in app.worldState:
+            lines = MERCHANT_GREETING
+        else:
+            lines = MERCHANT_INTRO
+            app.worldState.add('met-merchant')
+
+        app.dialogue = Dialogue(lines)
+        app.player.inputDirection = 0
+        return
+
     if key in ('4', '5'):
         if app.room.name != 'choirHall' and (key == '4' or 'boss-defeated' not in app.worldState):
             enterRoom(app, 'choirHall', 'C')
@@ -251,9 +332,15 @@ def updateAttack(app, slash):
         room.wallHits += 1
         strength = SHAKE_STRENGTH / 2
         if room.wallHits == WALL_HITS:
+            col, row = room.wallTiles[-1]
             room.breakWall()
             app.worldState.add('wall-' + room.name)
             strength = SHAKE_STRENGTH
+
+            if room.name == 'steps':
+                centerX = (col + 0.5) * TILE
+                centerY = (row + 0.5) * TILE
+                dropNotes(app, centerX, centerY, WALL_CACHE_NOTES)
         app.camera.shake(SHAKE_FRAMES, strength)
         app.hitStopTimer = HIT_STOP_FRAMES
 
