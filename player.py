@@ -9,15 +9,17 @@ from constants import (
     SPIKE_DAMAGE, MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
     HURT_KNOCKBACK_X, HURT_KNOCKBACK_Y, HURT_STUN_FRAMES,
     DASH_SPEED, DASH_FRAMES, AIR_JUMPS, DASH_COOLDOWN,
-    ANIMATION_TICKS,
+    ANIMATION_TICKS, PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_COLOR, PLAYER_DAMAGE,
+    QUICK_WRIST_SCALE, LONG_NAIL_SCALE,
 )
 from math import ceil
 from sprites import SPRITES, pickFrame
 
 class Player:
-    def __init__(self, x, y, abilities):
+    def __init__(self, x, y, abilities, upgrades):
         """Create a player whose top-left corner is at pixel (x, y)."""
         self.abilities = abilities
+        self.upgrades = upgrades
         self.airJumpsLeft = 0
         self.dashTimer = 0
         self.dashCooldown = 0
@@ -46,9 +48,33 @@ class Player:
         self.alreadyHit = set()
         self.currentSlash = None
 
-        self.masks = MAX_MASKS
+        self.masks = self.maxMasks()
         self.invincibleTimer = 0
         self.hurtTimer = 0
+    
+    def damage(self):
+        """Return the damage dealt by one slash."""
+        if 'heavyNail' in self.upgrades:
+            return PLAYER_DAMAGE + 1
+        return PLAYER_DAMAGE
+    
+    def cooldownFrames(self):
+        """Return the number of steps before the next swing can start."""
+        if 'quickWrist' in self.upgrades:
+            return int(ATTACK_COOLDOWN * QUICK_WRIST_SCALE)
+        return ATTACK_COOLDOWN
+    
+    def slashWidth(self):
+        """Return the horizontal reach of one slash in pixels."""
+        if 'longNail' in self.upgrades:
+            return SLASH_WIDTH * LONG_NAIL_SCALE
+        return SLASH_WIDTH
+
+    def maxMasks(self):
+        """Return the player's current maximum number of masks."""
+        if 'maskShard' in self.upgrades:
+            return MAX_MASKS + 1
+        return MAX_MASKS
     
     def animationName(self):
         """Choose the player's most important visible action."""
@@ -218,18 +244,20 @@ class Player:
             return
 
         self.attackTimer = ATTACK_FRAMES
-        self.attackCooldown = ATTACK_COOLDOWN
+        self.attackCooldown = self.cooldownFrames()
         self.alreadyHit.clear()
     
     def slashBox(self):
         """Return the slash rectangle in world coordinates."""
+        width = self.slashWidth()
+
         if self.facing == 1:
             x = self.x + self.width
         else:
-            x = self.x - SLASH_WIDTH
+            x = self.x - width
         
         y = self.y + (self.height - SLASH_HEIGHT) / 2
-        return Box(x, y, SLASH_WIDTH, SLASH_HEIGHT)
+        return Box(x, y, width, SLASH_HEIGHT)
     
     def takeDamage(self, amount, fromX):
         """Lose masks and start knockback if the player can be hurt."""

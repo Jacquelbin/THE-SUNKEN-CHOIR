@@ -1,14 +1,16 @@
+from items import SHOP_ITEMS
 from cmu_graphics import drawImage, drawRect, drawLabel
 from constants import (
     MAX_MASKS, MESSAGE_COLOR, MESSAGE_FADE_FRAMES, SCREEN_WIDTH,
     MASK_FULL_IMAGE, MASK_EMPTY_IMAGE, NOTE_IMAGE, NOTE_SIZE,
     HUD_LEFT, HUD_TOP, HUD_MASK_SPACING, HUD_NOTES_Y,
     PORTRAIT_IMAGE, PORTRAIT_SIZE,
+    SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT, BACKGROUND_COLOR
 )
 
 def drawHud(app):
     """Draw one mask for each health slot in screen coordinates."""
-    for i in range(MAX_MASKS):
+    for i in range(app.player.maxMasks()):
         path = MASK_FULL_IMAGE if i < app.player.masks else MASK_EMPTY_IMAGE
         x = HUD_LEFT + i * HUD_MASK_SPACING
         drawImage(path, x, HUD_TOP)
@@ -16,6 +18,8 @@ def drawHud(app):
     drawImage(NOTE_IMAGE, HUD_LEFT, HUD_NOTES_Y, align='left')
     drawLabel(str(app.notes), HUD_LEFT + NOTE_SIZE + 6, HUD_NOTES_Y,
               align='left', size=16, fill=MESSAGE_COLOR)
+    drawLabel(f'Oil × {app.oil} (Q)', HUD_LEFT, HUD_NOTES_Y + 24,
+              align='left', size=14, fill=MESSAGE_COLOR)
     
     if app.messageTimer > 0:
         opacity = min(100, 100 * app.messageTimer / MESSAGE_FADE_FRAMES)
@@ -61,4 +65,70 @@ def drawDialogue(app):
     if dialogue.isLineDone():
         drawLabel('▼', left + width - 24, top + height - 18,
                   size=15, fill='gold')
+
+def drawShop(app):
+    """Draw the shop over the paused room."""
+    centerX = app.width / 2
+    centerY = app.height / 2
+
+    drawRect(0, 0, app.width, app.height, fill = 'black', opacity = 60)
+    drawRect(centerX, centerY, SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT,
+             align='center', fill=BACKGROUND_COLOR, border=MESSAGE_COLOR)
+
+    panelTop = centerY - SHOP_PANEL_HEIGHT / 2
+    panelLeft = centerX - SHOP_PANEL_WIDTH / 2
+    rowLeft = centerX
+    rowWidth = SHOP_PANEL_WIDTH / 2 - 24
+    rowHeight = 36
+
+    drawLabel("The Keeper's Shop", centerX, panelTop + 30,
+              size=26, bold=True, fill=MESSAGE_COLOR)
+    drawLabel('Your notes', panelLeft + 32, panelTop + 82,
+              align='left', size=18, fill=MESSAGE_COLOR)
+    drawImage(NOTE_IMAGE, panelLeft + 32, panelTop + 112,
+              align='left', width=NOTE_SIZE, height=NOTE_SIZE)
+    drawLabel(str(app.notes), panelLeft + 32 + NOTE_SIZE + 8, panelTop + 112,
+              align='left', size=16, fill=MESSAGE_COLOR)
+    drawLabel(f'Oil × {app.oil}', panelLeft + 32, panelTop + 148,
+              align='left', size=16, fill=MESSAGE_COLOR)
+    drawLabel('Your upgrades', panelLeft + 32, panelTop + 190,
+              align='left', size=18, fill=MESSAGE_COLOR)
+
+    iconX = panelLeft + 32
+    for item in SHOP_ITEMS:
+        if item.key in app.upgrades:
+            drawImage(item.icon, iconX, panelTop + 222,
+                      align='left', width=24, height=24)
+            iconX += 32
+            
+    for i in range(len(SHOP_ITEMS)):
+        item = SHOP_ITEMS[i]
+        rowY = panelTop + 76 + i * rowHeight
+        if i == app.shop.selected:
+            drawRect(rowLeft, rowY - rowHeight / 2, rowWidth, rowHeight,
+                     fill=MESSAGE_COLOR, opacity=22)
+
+        drawImage(item.icon, rowLeft + 10, rowY,
+                  align='left', width=24, height=24)
+        drawLabel(item.name, rowLeft + 44, rowY,
+                  align='left', size=16, fill=MESSAGE_COLOR)
         
+        if app.shop.isSoldOut(item, app):
+            drawLabel('SOLD', rowLeft + rowWidth - 12, rowY,
+                    align = 'right', size = 16, fill = MESSAGE_COLOR)
+        else:
+            drawImage(NOTE_IMAGE, rowLeft + rowWidth - 58, rowY,
+                    align='left', width=NOTE_SIZE, height=NOTE_SIZE)
+            drawLabel(str(item.price), rowLeft + rowWidth - 12, rowY,
+                    align='right', size=16, fill=MESSAGE_COLOR)
+
+    selectedItem = SHOP_ITEMS[app.shop.selected]
+    drawLabel(selectedItem.description, centerX, panelTop + 290,
+              size=16, fill=MESSAGE_COLOR)
+    
+    if app.shop.message:
+        drawLabel(app.shop.message, centerX, panelTop + 314,
+                size = 15, fill = MESSAGE_COLOR)
+    
+    drawLabel('↑ / ↓: select     Enter: buy     Esc: leave',
+            centerX, panelTop + 338, size=14, fill=MESSAGE_COLOR)

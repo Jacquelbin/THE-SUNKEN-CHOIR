@@ -12,14 +12,15 @@ from constants import (
     DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS,
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
     WALL_CACHE_NOTES, MERCHANT_INTRO, MERCHANT_GREETING,
-    TALK_KEYS
+    TALK_KEYS, ECHO_SCALE, OIL_HEAL, USE_OIL_KEY,
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
-from ui import drawHud, drawBossBar, drawDialogue
+from ui import drawHud, drawBossBar, drawDialogue, drawShop
 from boss import Boss
 from currency import Note
 from dialogue import Dialogue
+from shop import Shop
 
 
 
@@ -30,11 +31,14 @@ def onAppStart(app):
     app.worldState = set()
     app.abilities = set()
     app.notes = 0
+    app.upgrades = set()
+    app.oil = 0
     app.noteSound = Sound('note_tick.wav')
     app.stepCount = 0
     app.message = ''
     app.messageTimer = 0
     app.dialogue = None
+    app.shop = None
     app.camera = Camera()
     app.checkpoint = ('grotto', START_COL, START_ROW)
     respawn(app)
@@ -59,7 +63,7 @@ def respawn(app):
     app.room = Room(ROOMS[roomName], roomName, app.worldState)
     x = col * TILE + (TILE - PLAYER_WIDTH) / 2
     y = (row + 1) * TILE - PLAYER_HEIGHT
-    app.player = Player(x, y, app.abilities)
+    app.player = Player(x, y, app.abilities, app.upgrades)
     app.player.onGround = True
     app.player.airJumpsLeft = AIR_JUMPS
     app.player.coyoteTimer = COYOTE_FRAMES
@@ -94,7 +98,8 @@ def redrawAll(app):
 
     app.player.draw(app.camera, app.stepCount)
 
-    if app.dialogue is None and merchant is not None and merchant.isNear(app.player):
+    if (app.dialogue is None and app.shop is None 
+        and merchant is not None and merchant.isNear(app.player)):
         merchant.drawPrompt(app.camera)
 
     drawHud(app)
@@ -104,6 +109,8 @@ def redrawAll(app):
 
     if app.dialogue is not None:
         drawDialogue(app)
+    elif app.shop is not None:
+        drawShop(app)
 
 def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
@@ -132,6 +139,9 @@ def enterRoom(app, roomName, doorLetter):
 
 def dropNotes(app, centerX, centerY, count):
     """Create one collectible for each note in the reward."""
+    if 'echoCharm' in app.upgrades:
+        count = int(count * ECHO_SCALE)
+    
     for i in range(count):
         app.droppedNotes.append(Note(centerX, centerY))
 
@@ -168,6 +178,9 @@ def updateNotes(app):
 def onStep(app):
     if app.dialogue is not None:
         app.dialogue.update()
+        return
+    
+    if app.shop is not None:
         return
 
     app.stepCount += 1
@@ -242,7 +255,7 @@ def updateBossEvents(app):
 
 
 def onKeyHold(app, keys):
-    if app.dialogue is not None:
+    if app.dialogue or app.shop is not None:
         return
     leftHeld = 'left' in keys or 'a' in keys
     rightHeld = 'right' in keys or 'd' in keys
@@ -256,18 +269,41 @@ def onKeyHold(app, keys):
 
 
 def onKeyRelease(app, key):
-    if app.dialogue is not None:
+    if app.dialogue or app.shop is not None:
         return
     if key in ('left', 'right', 'a', 'd'):
         app.player.inputDirection = 0
     elif key in JUMP_KEYS:
         app.player.releaseJump()
 
+def useOil(app):
+    """Use one bottle to restore up to two missing masks."""
+    player = app.player
+    maxMasks = player.maxMasks()
+
+    if app.oil == 0 or player.masks >= maxMasks:
+        return
+    
+    player.masks = min(player.masks + OIL_HEAL, maxMasks)
+    app.oil -= 1
+
 def onKeyPress(app, key):
     if app.dialogue is not None:
         if key in TALK_KEYS and app.dialogue.advance():
             app.dialogue = None
+            app.shop = Shop()
         return
+    if app.shop is not None:
+        if key in ('up', 'w'):
+            app.shop.move(-1)
+        elif key in ('down', 's'):
+            app.shop.move(1)
+        elif key == 'enter':
+            app.shop.buy(app)
+        elif key == 'escape':
+            app.shop = None
+        return
+
     merchant = app.room.merchant
     if key in TALK_KEYS and merchant is not None and merchant.isNear(app.player):
         if 'met-merchant' in app.worldState:
@@ -288,6 +324,10 @@ def onKeyPress(app, key):
                 lockArena(app)
             app.boss.health = app.boss.maxHealth // 2
             app.boss.startPhaseTwo()
+    elif key == '6':
+        enterRoom(app, 'steps', 'H')
+    elif key == USE_OIL_KEY:
+        useOil(app)
     elif key == UNLOCK_ALL_KEY:
         app.abilities.add('dash')
         app.abilities.add('doubleJump')
@@ -310,7 +350,7 @@ def updateAttack(app, slash):
         if enemy not in player.alreadyHit and boxesOverlap(slash, enemy):
             if enemy is app.boss and not app.arenaLocked:
                 continue
-            result = enemy.takeHit(PLAYER_DAMAGE, playerCenterX)
+            result = enemy.takeHit(player.damage(), playerCenterX)
             if result is False:
                 continue
             player.alreadyHit.add(enemy)
@@ -365,7 +405,7 @@ def checkLanterns(app):
         location = (app.room.name, lantern.col, lantern.row)
         if location != app.checkpoint and boxesOverlap(app.player, lantern):
             app.checkpoint = location
-            app.player.masks = MAX_MASKS
+            app.player.masks = app.player.maxMasks()
             return
 
 
