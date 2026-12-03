@@ -1,5 +1,5 @@
 from cmu_graphics import drawImage, drawCircle
-from constants import TILE, LANTERN_COLOR, LANTERN_POST_COLOR, LEVER_COLOR, GATE_COLOR
+from constants import TILE, GLOW_IMAGE, LANTERN_POST_COLOR, LEVER_COLOR, GATE_COLOR
 from math import sin
 from constants import PICKUP_SIZE, PICKUP_COLOR, PICKUP_BOB
 
@@ -21,7 +21,7 @@ class Lantern:
 
         if isLit:
             path = 'images/objects/lantern_lit.png'
-            drawCircle(x, bottom - 22, 23, fill = LANTERN_COLOR, opacity = 24)
+            drawImage(GLOW_IMAGE, x, bottom - 22, align = 'center')
         else:
             path = 'images/objects/lantern_unlit.png'
         

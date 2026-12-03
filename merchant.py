@@ -3,7 +3,7 @@ from cmu_graphics import drawImage, drawLabel
 from collision import Box
 from constants import (
     TILE, MERCHANT_WIDTH, MERCHANT_HEIGHT, MERCHANT_IMAGE,
-    STALL_IMAGE, TALK_RANGE, ANIMATION_TICKS,
+    STALL_IMAGE, TALK_RANGE, ANIMATION_TICKS
 )
 from sprites import pickFrame
 

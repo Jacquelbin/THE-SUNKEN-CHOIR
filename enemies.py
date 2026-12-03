@@ -126,9 +126,24 @@ class Enemy:
 
 
 class Dummy(Enemy):
+    """A stationary training target that refills its health."""
+
     def __init__(self, x, y):
         super().__init__(x, y, DUMMY_WIDTH, DUMMY_HEIGHT,
-                         DUMMY_HEALTH, DUMMY_COLOR, CONTACT_DAMAGE)
+                         DUMMY_HEALTH, DUMMY_COLOR, 0)
+        self.spriteName = 'dummy'
+
+    def animationName(self):
+        return 'idle'
+    
+    def isAlive(self):
+        return True
+    
+    def takeHit(self, damage, fromX):
+        super().takeHit(damage, fromX)
+        self.vx = 0
+        if self.health == 0:
+            self.health = DUMMY_HEALTH
 
 class Crawler(Enemy):
 

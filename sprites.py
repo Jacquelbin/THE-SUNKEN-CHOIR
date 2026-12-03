@@ -1,6 +1,6 @@
 from constants import (
     ANIMATION_TICKS, PLAYER_FRAME_COUNTS, CRAWLER_FRAME_COUNTS,
-    WISP_FRAME_COUNTS, CHARGER_FRAME_COUNTS,
+    WISP_FRAME_COUNTS, CHARGER_FRAME_COUNTS, DUMMY_FRAME_COUNTS,
 )
 
 
@@ -21,6 +21,7 @@ def loadSprites():
         'crawler': CRAWLER_FRAME_COUNTS,
         'wisp': WISP_FRAME_COUNTS,
         'charger': CHARGER_FRAME_COUNTS,
+        'dummy': DUMMY_FRAME_COUNTS,
     }
     sprites = {}
 
@@ -29,7 +30,7 @@ def loadSprites():
         counts = countsByCharacter[character]
 
         directions = ('r', 'l')
-        if character == 'wisp':
+        if character in ('wisp', 'dummy'):
             directions = (None,)
 
         flashes = (False, True)

@@ -13,10 +13,11 @@ from constants import (
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
     WALL_CACHE_NOTES, MERCHANT_INTRO, MERCHANT_GREETING,
     TALK_KEYS, ECHO_SCALE, OIL_HEAL, USE_OIL_KEY,
+    FAR_IMAGE, NEAR_IMAGE, BACKGROUND_WIDTH, FAR_FACTOR, NEAR_FACTOR,
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
-from ui import drawHud, drawBossBar, drawDialogue, drawShop, drawControls
+from ui import drawHud, drawBossBar, drawDialogue, drawShop, drawControls, drawBackground
 from boss import Boss
 from currency import Note
 from dialogue import Dialogue
@@ -89,7 +90,9 @@ def drawHitbox(box, camera):
 
 def game_redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
+    drawBackground(app.camera)
     app.room.draw(app.camera)
+
     merchant = app.room.merchant
     if merchant is not None:
         merchant.draw(app.camera, app.stepCount, app.player)
@@ -113,13 +116,13 @@ def game_redrawAll(app):
     app.player.draw(app.camera, app.stepCount)
 
     if app.showHitboxes:
-        drawHitBox(app.player, app.camera)
+        drawHitbox(app.player, app.camera)
 
         for enemy in app.enemies:
             drawHitbox(enemy, app.camera)
         
         if app.player.currentSlash is not None:
-            drawHitBox(app.player.currentSlash, app.camera)
+            drawHitbox(app.player.currentSlash, app.camera)
 
     if (app.dialogue is None and app.shop is None 
         and merchant is not None and merchant.isNear(app.player)):

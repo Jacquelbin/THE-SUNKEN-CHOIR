@@ -5,9 +5,19 @@ from constants import (
     MASK_FULL_IMAGE, MASK_EMPTY_IMAGE, NOTE_IMAGE, NOTE_SIZE,
     HUD_LEFT, HUD_TOP, HUD_MASK_SPACING, HUD_NOTES_Y,
     PORTRAIT_IMAGE, PORTRAIT_SIZE,
-    SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT, BACKGROUND_COLOR
+    SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT, BACKGROUND_COLOR,
+    FAR_IMAGE, NEAR_IMAGE, BACKGROUND_WIDTH, FAR_FACTOR, NEAR_FACTOR,
 )
 
+def drawBackground(camera):
+    """Scroll the near and far layers at different speeds."""
+    layers = [(FAR_IMAGE, FAR_FACTOR), (NEAR_IMAGE, NEAR_FACTOR)]
+
+    for path, factor in layers:
+        offset = -(camera.x * factor) % BACKGROUND_WIDTH
+        drawImage(path, offset - BACKGROUND_WIDTH, 0)
+        drawImage(path, offset, 0)
+        
 def drawHud(app):
     """Draw one mask for each health slot in screen coordinates."""
     for i in range(app.player.maxMasks()):

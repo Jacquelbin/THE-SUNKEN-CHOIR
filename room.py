@@ -7,7 +7,7 @@ from constants import AIR, BREAKABLE, GATE, LEVER, SOLID_TILES, CRACK_COLOR, GAT
 from math import ceil
 from constants import PICKUP_CHARS
 from merchant import Merchant
-from constants import MERCHANT_MARKER
+from constants import MERCHANT_MARKER, EDGE_IMAGES
 
 class Room:
     def __init__(self, layout, name, worldState):
@@ -84,7 +84,19 @@ class Room:
                 screenX = col * TILE - camera.x
                 screenY = row * TILE - camera.y
                 if tile == SOLID:
-                    drawRect(screenX, screenY, TILE, TILE, fill=ROCK_COLOR)
+                    above = self.tileAt(col, row - 1)
+                    if above not in SOLID_TILES:
+                        pattern = (col * 5 + row * 3) % 7
+                        if pattern == 0:
+                            imagePath = EDGE_IMAGES[1]
+                        elif pattern == 3:
+                            imagePath = EDGE_IMAGES[2]
+                        else:
+                            imagePath = EDGE_IMAGES[0]
+                            
+                        drawImage(imagePath, screenX, screenY)
+                    else:
+                        drawRect(screenX, screenY, TILE, TILE, fill=ROCK_COLOR)
                 elif tile == GATE:
                     self.drawBars(screenX, screenY, 0)
                 elif tile == BREAKABLE:

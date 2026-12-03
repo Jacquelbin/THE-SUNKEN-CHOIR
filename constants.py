@@ -239,3 +239,17 @@ ECHO_SCALE = 1.5
 OIL_HEAL = 2
 USE_OIL_KEY = 'q'
 
+EDGE_IMAGES = [
+    'images/tiles/edge_0.png',  # Plain moss
+    'images/tiles/edge_1.png',  # Bone
+    'images/tiles/edge_2.png',  # Root
+]
+
+FAR_IMAGE = 'images/background/far.png'
+NEAR_IMAGE = 'images/background/near.png'
+BACKGROUND_WIDTH = 1024
+FAR_FACTOR = 0.2
+NEAR_FACTOR = 0.5
+GLOW_IMAGE = 'images/background/glow.png'
+
+DUMMY_FRAME_COUNTS = {'idle': 1}
