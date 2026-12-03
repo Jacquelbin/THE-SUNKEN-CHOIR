@@ -59,3 +59,16 @@ Start Time: 6:00pm
 End Time: 9:00 pm
 Duration: 180 minutes
 Description: currency system setting, shop & merchant tradings added
+###############################################
+Date: 2-Dec
+Start Time: 1:00pm, 3:00pm, 5:30pm
+End Time: 2:30pm, 5:15pm, 7:30pm
+Duration: 90 minutes + 135 minutes + 120 minutes
+Description: 7c shop screen: item list, selection, buying,
+             sold-out and can't-afford messages;
+             upgrades that change player stats (damage, attack
+             cooldown, slash reach, max masks, extra notes)
+             and Lantern Oil healing;
+             placed and tuned 10 more enemies across the rooms;
+             step 9 title, pause and victory screens,
+             demo mode with grading shortcuts
