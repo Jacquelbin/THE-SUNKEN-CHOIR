@@ -1,14 +1,88 @@
-Place your readme file here
+THE SUNKUN CHOIR
+15-112 Term Project
+
+The Sunkun Choir is a 2D action-platform, short metroidvania with seven connected rooms.
+Explore the grotto, find the dash and double jump abilities, and use
+them to reach a high ledge you saw near the start. The door on that ledge
+leads to the final boss, the Choirmaster.
+
+How to Run
+============
+The game uses Python 3 and desktop CMU Graphics. I tested it with
+cmu-graphics 2.0.1.
+
+Open a terminal in the project folder and run:
+
+    python3 main.py
+
+Keep the images folder and note_tick_wave next to main.py so the game
+can find its sprites and pickup sound. Press Enter on the title screen
+to begin your game play.
+
+Controls
+========
+A / D or Left / Right   Move
+Space / W / Up          Jump. Release early for a shorter jump.
+                        Once you learn double jump, press again in midair.
+J / X                   Slash in the direction you are facing
+K / C                   Dash after learning the ability
+S / Down                Talk to the merchant and advance dialogue
+Up / Down or W / S      Select an item in the shop
+Enter                   Buy the selected item
+Esc                     Leave the shop
+Q                       Use one Lantern Oil to restore up to two masks
+P / Esc                 Pause or resume during gameplay
 
 ###############################################
 Features List
 ###############################################
 
-Place your features list here.
+- Exploration: Seven rooms form a connected route. Learning dash lets
+  you cross wider spike pits (or escape from the boss attack easily). 
+  Double jump lets you return to the grotto and reach the boss door.
+
+- Movement: Jump height depends on how long you hold the key. You can
+  still jump briefly after walking off a ledge, and a jump pressed
+  just before landing is remembered.
+
+- Combat: Crawlers turn at ledges, Wisps fly toward you, and Chargers
+  signal a dash before committing to it. A training dummy near the
+  start shows how much damage each slash deals.
+
+- Checkpoints and hazards: Touch a new lantern to refill your masks
+  and set your respawn point. Spikes cost one mask and return you to
+  nearby safe ground. Losing your last mask sends you to the lantern.
+
+- World changes: Slash a lever to open a gate, or hit a cracked wall
+  three times to break it. Open gates, broken walls, and learned
+  abilities are remembered across rooms and deaths during a run.
+
+- Merchant: Defeated enemies drop collectible notes. Spend them on
+  Lantern Oil or five upgrades that affect damage, slash reach,
+  attack speed, maximum health, and note drops.
+
+- Boss fight: The Choirmaster uses a leaping slam, a charge, and
+  falling notes. At half health, its attacks change. After the defeat
+  animation, the victory screen shows your remaining notes and time.
 
 ###############################################
 Grading Shortcuts
 ###############################################
 
-Place your grading shortcuts here.
+Press 0 during gameplay to turn Demo Mode on or off. A DEMO label
+appears in the upper-right corner while it is active.
 
+1   Unlock dash and double jump
+2   Add 500 notes (so you are good to buy anything)
+3   Toggle invincibility
+4   Teleport to the boss arena; walk farther in to start the fight
+5   Trigger boss phase two, entering the arena first if needed
+6   Teleport to the Steps entrance near the merchant
+7   Toggle hitboxes for the player, enemies, and active slash
+R   Respawn at the last activated lantern
+
+Quick shop demo: Press 0, then 2, then 6. Walk right until “↓ Talk”
+appears. Press Down to talk and continue through the dialogue. When
+the shop opens, select an item and press Enter to buy it.
+
+Asset and sound credits are in the citations file.

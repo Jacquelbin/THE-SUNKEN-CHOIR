@@ -51,3 +51,7 @@ License: Creative Commons Zero (CC0 1.0)
 Description: Used for collecting gold notes. The official high-quality
 MP3 preview was converted to PCM WAV and saved as note_tick.wav.
 ###############################################
+Source: Claude (Anthropic), claude.ai chat, Dec 3, 2026
+Description: The structure and feature list of the readme were
+drafted by Claude from my code; I edited them and wrote the
+description in my own words.
