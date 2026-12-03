@@ -1,5 +1,5 @@
 ###############################################
-Total Time: 1210 minutes
+Total Time: 1480 minutes
 ###############################################
 Date: 23-Nov
 Start Time: 9:30pm
@@ -61,9 +61,9 @@ Duration: 180 minutes
 Description: currency system setting, shop & merchant tradings added
 ###############################################
 Date: 2-Dec
-Start Time: 1:00pm, 3:00pm, 5:30pm
-End Time: 2:30pm, 5:15pm, 7:30pm
-Duration: 90 minutes + 135 minutes + 120 minutes
+Start Time: 11:00pm, 3:00pm, 6:00pm
+End Time: 12:00pm, 5:00pm, 7:30pm
+Duration: 60 minutes + 120 minutes + 90 minutes
 Description: 7c shop screen: item list, selection, buying,
              sold-out and can't-afford messages;
              upgrades that change player stats (damage, attack
