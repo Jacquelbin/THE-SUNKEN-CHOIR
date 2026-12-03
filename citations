@@ -55,3 +55,11 @@ Source: Claude (Anthropic), claude.ai chat, Dec 3, 2026
 Description: The structure and feature list of the readme were
 drafted by Claude from my code; I edited them and wrote the
 description in my own words.
+###############################################
+Source: "Cathedral in the forest (ambient loop)" by congusbongus,
+OpenGameArt.org, October 4, 2022
+Link: https://opengameart.org/content/cathedral-in-the-forest-ambient-loop
+License: Creative Commons Zero (CC0 1.0)
+Description: Background music. The original forest_2.ogg was converted
+to mono PCM WAV and made quieter (by Claude, with ffmpeg) and saved as
+sounds/grotto_theme.wav.

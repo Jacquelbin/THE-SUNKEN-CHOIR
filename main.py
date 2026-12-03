@@ -13,7 +13,7 @@ from constants import (
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
     WALL_CACHE_NOTES, MERCHANT_INTRO, MERCHANT_GREETING,
     TALK_KEYS, ECHO_SCALE, OIL_HEAL, USE_OIL_KEY,
-    OVERLAY_COLOR, HITBOX_COLOR,
+    OVERLAY_COLOR, HITBOX_COLOR, MUSIC_FILE
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
@@ -29,6 +29,7 @@ def onAppStart(app):
     ENEMY_TYPES['b'] = Boss
     app.title = 'THE SUNKEN CHOIR'
     app.noteSound = Sound('note_tick.wav')
+    app.music = Sound(MUSIC_FILE)
     app.stepsPerSecond = 60
     startNewGame(app)
 
@@ -285,6 +286,7 @@ def updateBossEvents(app):
         app.arenaLocked = False
         app.enemies.remove(boss)
         app.boss = None
+        app.music.pause()
         setActiveScreen('victory')
 
 
@@ -384,6 +386,7 @@ def game_onKeyPress(app, key):
     
     if key in ('p', 'escape'):
         app.player.inputDirection = 0
+        app.music.pause()
         setActiveScreen('pause')
         return
 
@@ -564,6 +567,7 @@ def title_onStep(app):
 
 def title_onKeyPress(app, key):
     if key == 'enter':
+        app.music.play(loop = True, restart = True)
         setActiveScreen('game')
 
 def pause_redrawAll(app):
@@ -580,6 +584,7 @@ def pause_redrawAll(app):
 
 def pause_onKeyPress(app, key):
     if key in ('p', 'escape'):
+        app.music.play(loop = True)
         setActiveScreen('game')
 
 def victory_redrawAll(app):

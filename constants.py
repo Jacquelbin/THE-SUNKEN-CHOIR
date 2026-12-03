@@ -260,3 +260,5 @@ NEAR_FACTOR = 0.5
 GLOW_IMAGE = 'images/background/glow.png'
 
 DUMMY_FRAME_COUNTS = {'idle': 1}
+
+MUSIC_FILE = 'sounds/grotto_theme.wav'
