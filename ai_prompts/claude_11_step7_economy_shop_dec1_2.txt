@@ -1,0 +1,389 @@
+Tool: Claude (Anthropic), claude.ai chat "Term project Guidance"
+Stage: Step 7: notes, merchant, shop (Dec 1-2)
+Prompts and responses copied word for word from my claude.ai data export
+(Dec 3, 2026). Tool calls and file attachments are not included.
+
+===== PROMPT (Dec 1, 2026 5:05 PM ET) =====
+let's go for step 7 then, the shop system might actually need a lot of help from you, the drawings for the items particularly, how about chat box, is that something we're doing, "contact with the marchant to purchase new items"
+
+===== RESPONSE (Dec 1, 2026 5:08 PM ET) =====
+Yes. A short conversation with the merchant before the shop opens is a nice touch and cheap to build: a dialogue box at the bottom of the screen with the merchant's portrait, where the text types itself out letter by letter. That's about 20–30 lines, and it makes the merchant feel like a character instead of a menu.
+
+Since we cut the map screen, the **Wayfinder** item no longer makes sense. I'm replacing it with a **Long Nail** (longer slash reach). I'll make the art first: the merchant, a portrait for the dialogue box, six item icons, the currency, and HUD masks to match.
+Correct now: the boss faces left properly, and the merchant stands out from the walls. One more tweak, matching the portrait's colors to the merchant's new hood, then I'll copy everything over:
+The shop art is in your project, along with corrected left-facing boss frames (they were upside down before; the files are replaced). `shop_preview.png` shows everything:
+- **Merchant:** a hunched keeper with a bell on its back, 2 idle frames (the second blinks), facing both ways, plus a 32×32 portrait for the dialogue box. Files: `images/shop/merchant_idle_0_r.png` and so on.
+- **Items** (`images/items/`, 32×32 each): `mask_shard`, `heavy_nail`, `quick_wrist`, `long_nail`, `echo_charm`, `lantern_oil`.
+- **HUD** (`images/hud/`): `note_coin` (the currency), `mask_full` and `mask_empty`.
+
+## Step 7: the economy, in three parts
+
+- **7a: currency.** Enemies drop notes that pop out, fall and get pulled toward you, plus a counter in the HUD. ← now
+- **7b: the merchant.** Walk up, an "↑ Talk" prompt appears, and pressing Up opens a dialogue box with the portrait and typed-out text.
+- **7c: the shop screen.** The world pauses, with your items on the left and the merchant's on the right. Arrows to choose, Enter to buy, and effects apply immediately. (The inventory curve comes later, on top of this.)
+
+## Step 7a: currency
+
+**Goal:** defeating an enemy bursts out a few gold notes that bounce onto the floor, then fly to you once you're close, with a satisfying tick as the counter goes up. Breaking the Steps' secret wall pays out a big pile.
+
+**`constants.py`**
+- `NOTE_IMAGE = 'images/hud/note_coin.png'`, `NOTE_SIZE = 16`
+- `NOTE_POP_SPEED = 4`, `NOTE_MAGNET_RANGE = 80`, `NOTE_MAGNET_SPEED = 6`
+- `WALL_CACHE_NOTES = 15`
+
+**`currency.py` (new file): a `Note` class**
+- A 16×16 box with `vx` and `vy`. When created, it gets a small random sideways speed and an upward pop (`random.uniform`), so a group of notes spreads out.
+- `update(room, player)`:
+  - **Within magnet range** of the player's center: move straight toward the player at `NOTE_MAGNET_SPEED`, using the same "direction divided by distance" idea as the Wisp.
+  - **Otherwise:** gravity plus `moveAndCollideX`/`Y`, and slow `vx` down so it stops sliding once it lands.
+- `draw(camera)`: the coin image.
+
+**Enemies:** give each enemy class a `noteValue` attribute: Crawler 2, Wisp 2, Charger 4, the dummy and the boss 0.
+
+**`main.py`**
+- `app.notes = 0` in `onAppStart`. It lives on `app`, so it survives death like abilities do.
+- `app.droppedNotes = []`, **cleared whenever you change rooms or respawn.** Uncollected notes are lost when you leave.
+- **Where enemies are removed:** for every enemy that just died, spawn `noteValue` notes at its center *before* building the list of survivors.
+- Each step: update every note, and any that overlaps the player is collected (add 1 to `app.notes`) and left out of the new list.
+- When the breakable wall breaks, spawn `WALL_CACHE_NOTES` notes at the wall.
+
+**`ui.py`:** under the masks, draw the coin image with the count beside it. **While you're there, switch the masks to `mask_full.png` and `mask_empty.png`**, which also removes the old magic numbers and `'white'`.
+
+**Watch out:**
+- **Spawn the notes before you drop the dead enemy from the list**, or you lose its position.
+- **Same rule as always:** build new lists rather than removing items from a list you're looping over.
+- **A magnet faster than a tile per step could skip past the player**, so keep `NOTE_MAGNET_SPEED` well under 32.
+
+**How to test it:**
+1. Kill a Crawler: 2 notes pop out in different directions and land on the floor.
+2. Walk near them: they fly to you, and the counter goes up by exactly 2.
+3. Leave the room before collecting: they're gone when you come back.
+4. Die: your count stays.
+5. Break the Steps wall: 15 notes burst out.
+6. The masks in the HUD now use the new images.
+
+
+===== PROMPT (Dec 1, 2026 7:07 PM ET) =====
+8a's done, used an audio found online, cited already
+
+===== RESPONSE (Dec 1, 2026 7:08 PM ET) =====
+7a looks good. I read `currency.py`, the note code in `main.py`, `ui.py`, and the new citation. A few things you did better than the spec asked:
+
+- **`popTimer`:** notes can't be magnetized or collected for the first 8 frames, so you actually see them burst out before they fly to you. Without it, a Crawler killed at close range would hand you its notes before they were even visible.
+- **`min(NOTE_MAGNET_SPEED, distance)`:** on the last step a note moves exactly the remaining distance, so it can't overshoot and jitter back and forth around the player. That's a good one to explain in the oral.
+- **`app.droppedNotes = []` inside `loadEnemies`:** both `enterRoom` and `respawn` call `loadEnemies`, so one line handles both cases.
+- **`noteValue` as a class attribute** (`noteValue = 2` directly under `class Crawler`) rather than in `__init__`. It works the same here and makes the "the base class defaults to 0, subclasses override it" idea even clearer.
+- **Grabbing `wallTiles[-1]` before `breakWall()`** empties the list. Same lesson as "spawn notes before removing the dead enemy."
+- **One sound per frame, not one per note:** five notes arriving together play one tick instead of five overlapping ones.
+- **The citation is complete:** author, link, CC0 license, and what you converted.
+
+Small things, none urgent:
+- If you break the wall, die, and don't collect the 15 notes first, they're gone for good, because `'wall-steps'` stops the cache from paying out again. That's fine (Hollow Knight works the same way), but be ready to say it was on purpose.
+- The citations entry dated Nov 30 only lists "player, enemies, lanterns, lever, pickups, spikes." Add **"the boss, the merchant, item icons and HUD images (Dec 1)"** so it covers everything I made.
+- `note_tick.wav` sits loose in the root folder. A `sounds/` folder will be tidier once there are more sounds (update the path in `onAppStart` if you move it).
+
+**Commit:** `7a: notes currency - enemy drops, magnet pickup, wall cache, HUD counter and mask images, pickup sound`, then push.
+
+## Step 7b: the merchant and the dialogue box
+
+**Goal:** walk up to the merchant and a small "↓ Talk" prompt floats above them. Press it, and the world freezes while a box slides in at the bottom of the screen with the merchant's portrait and text typing out letter by letter. Pressing the key again finishes the current line instantly, or moves to the next one. The first visit has an introduction; later visits get a short greeting.
+
+**One change from my earlier plan:** Up is already a jump key (`JUMP_KEYS` includes `'up'`), so talking uses **Down/S** instead. Otherwise every jump near the merchant would open the dialogue.
+
+**`constants.py`**
+- `TALK_KEYS = ('down', 's')`, `TALK_RANGE = 48` (pixels between centers)
+- `TYPE_SPEED = 1` (characters revealed per step)
+- `MERCHANT_WIDTH`, `MERCHANT_HEIGHT` (match the sprite), `PORTRAIT_SIZE = 64` (the 32×32 portrait drawn at 2×)
+- `MERCHANT_INTRO` and `MERCHANT_GREETING`, both lists of strings. **Keep each line under about 45 characters**, because `drawLabel` doesn't wrap text.
+
+**`room.py`:** when building the room, an `'m'` tile becomes AIR, and its position is saved as `self.merchant = Merchant(col, row)`. Rooms without one get `None`.
+
+**`merchant.py` (new file)**
+- `Merchant(Box)`: built from its column and row, standing on the floor like enemies do.
+- `isNear(player)`: center-to-center distance ≤ `TALK_RANGE`.
+- `draw(camera, stepCount, player)`: the idle animation using `pickFrame`, facing the player (`_r` if the player is to the right, `_l` otherwise).
+
+**`dialogue.py` (new file): a `Dialogue` class**
+- Stores `lines`, `index` (which line) and `shown` (how many characters of that line are visible).
+- `update()`: `shown` grows by `TYPE_SPEED`, never past the line's length.
+- `advance()`: if the line isn't fully shown yet, show all of it. Otherwise move to the next line. Returns `True` once the last line is passed (the dialogue is over).
+- `visibleText()`: `self.lines[self.index][:self.shown]`. **The whole typewriter effect is this one slice.**
+
+**`main.py`**
+- `app.dialogue = None` in `onAppStart`.
+- **`onKeyPress`:** if a dialogue is open, a talk key calls `advance()`, and `True` sets `app.dialogue = None`. Every other key does nothing. If no dialogue is open, the room has a merchant, and the player is near it, a talk key opens one: the intro if `'met-merchant'` isn't in `app.worldState` (then add it), otherwise the greeting.
+- **`onStep`:** if a dialogue is open, update it and return early. Put this right after `stepCount`, so the world pauses: enemies, notes, timers, everything.
+- **`onKeyHold`:** return early while a dialogue is open.
+- **`redrawAll`:** draw the merchant before the player, then the "↓ Talk" prompt above the merchant when near and no dialogue is open, then the dialogue box last, on top of the HUD.
+
+**`ui.py`:** `drawDialogue(dialogue)`. A dark box across the bottom of the screen, the portrait on the left (`drawImage(..., width=PORTRAIT_SIZE, height=PORTRAIT_SIZE)`), the name "The Keeper" above the text, and `visibleText()` beside the portrait. Add a small "▼" in the corner once the line is fully shown, so the player knows to press again.
+
+**Watch out:**
+- **The key press that opens the dialogue must not also advance it.** Use `if`/`else`, not two separate `if`s.
+- **The pause has to come before `removeDeadEnemies` and the player update** in `onStep`, or the world keeps moving under the box.
+- **`app.dialogue` is a temporary state, like a timer.** Don't put it in `worldState`. Only `'met-merchant'` goes there.
+- **Remember to ignore held keys.** Without the `onKeyHold` check, the player can't move but the held direction can still change their facing, and they walk off the moment the box closes.
+
+**How to test it:**
+1. Walk past the merchant: the prompt appears only when you're close, and the merchant turns to face you.
+2. Press Down: the box appears, the text types out, and the enemies freeze.
+3. Press Down mid-line: the line completes instantly. Press again: the next line starts.
+4. After the last line, the box closes and the game continues.
+5. Talk again: the short greeting this time.
+6. Die and come back: still the greeting (it's in `worldState`).
+7. Jumping with Up near the merchant only jumps.
+
+In 7c, the greeting's last line opens the shop screen instead of closing.
+
+
+===== PROMPT (Dec 1, 2026 7:32 PM ET) =====
+yeah sure do that, also if possible please update the instruction for 7b corresponding to this new setting
+
+===== RESPONSE (Dec 1, 2026 7:33 PM ET) =====
+Now a preview with the merchant standing in it on a floor:
+## Step 7b: the merchant and the dialogue box (updated)
+
+**Goal:** right inside the Steps' left door, the merchant waits under its stall. Walk up and a small "↓ Talk" prompt floats above it. Press it, and the world freezes while a box appears at the bottom of the screen with the merchant's portrait and text typing out letter by letter. Pressing again finishes the current line instantly, or moves to the next one. The first visit has an introduction; later visits get a short greeting.
+
+**The setting:** the merchant **never moves**. It has no physics, no collision and doesn't block the player, and it is not in `app.enemies`. The stall is part of the merchant's drawing. Its current spot, `('m', 4, 25)` in the Steps, works: there's nothing in the way of the 3-tile stall, and it's the first thing you see coming through door H. (Optional: add `(LANTERN, 7, 25)` next to it to make it a rest stop.)
+
+Talking uses **Down/S**, because Up is already a jump key.
+
+**`constants.py`**
+- `MERCHANT_IMAGES = 'images/shop/merchant_idle'` (the frames are `_0_r`, `_1_r`, `_0_l`, `_1_l`), `MERCHANT_FRAMES = 2`
+- `STALL_IMAGE = 'images/shop/stall.png'`, `PORTRAIT_IMAGE = 'images/shop/merchant_portrait.png'`
+- `MERCHANT_WIDTH = 32`, `MERCHANT_HEIGHT = 40` (the sprite's size), `PORTRAIT_SIZE = 64` (the 32×32 portrait drawn at 2×)
+- `TALK_KEYS = ('down', 's')`, `TALK_RANGE = 48` (pixels between centers), `TYPE_SPEED = 1` (characters per step)
+- `MERCHANT_INTRO` and `MERCHANT_GREETING`: lists of strings, **each under about 45 characters**, because `drawLabel` doesn't wrap. Write the merchant's voice yourself. That's your creative part.
+
+**`room.py`:** an `'m'` tile becomes AIR, and the room stores `self.merchant = Merchant(col, row)`. Rooms without one get `None`, the same way you handle lanterns and levers.
+
+**`merchant.py` (new file): `Merchant(Box)`**
+- `__init__(col, row)`: centered on its tile and standing on the floor, with the same formula `respawn` uses for the player: `x = col * TILE + (TILE - MERCHANT_WIDTH) / 2`, `y = (row + 1) * TILE - MERCHANT_HEIGHT`. It's computed once and never changes.
+- `isNear(player)`: center-to-center distance ≤ `TALK_RANGE`.
+- `draw(camera, stepCount, player)`:
+  1. **The stall first**, centered on the merchant's feet: `drawImage(STALL_IMAGE, centerX - camera.x, bottom - camera.y, align='bottom')`
+  2. **Then the merchant on top**, using `pickFrame`, with `_r` if the player is to its right and `_l` otherwise.
+
+**`dialogue.py` (new file): a `Dialogue` class**
+- Stores `lines`, `index` (the current line) and `shown` (how many characters of it are visible).
+- `update()`: `shown` grows by `TYPE_SPEED`, never past the line's length.
+- `isLineDone()`: `shown` has reached the line's length.
+- `advance()`: if the line isn't done, show all of it. Otherwise go to the next line. Returns `True` once the last line is passed.
+- `visibleText()`: `self.lines[self.index][:self.shown]`. **That slice is the entire typewriter effect.**
+
+**`main.py`**
+- `app.dialogue = None` in `onAppStart`.
+- **`onKeyPress`, at the very top:**
+  - If a dialogue is open: a talk key calls `advance()`, and `True` closes it (`app.dialogue = None`). **Every other key is ignored** (return).
+  - Otherwise, if a talk key was pressed, the room has a merchant and the player is near it: open the intro if `'met-merchant'` isn't in `app.worldState` (then add it), otherwise the greeting.
+- **`onStep`:** right after `app.stepCount += 1`, if a dialogue is open, update it and return. This freezes everything else.
+- **`onKeyHold`:** return early while a dialogue is open.
+- **`redrawAll`:** draw the merchant (with its stall) **right after the room**, so lanterns, notes, enemies and the player all draw in front of it. Then:
+  - "↓ Talk" above the merchant's head when near and no dialogue is open.
+  - **The dialogue box last**, after the HUD.
+
+**`ui.py`: `drawDialogue(dialogue)`**
+- A dark box across the bottom of the screen (use opacity, like the message banner).
+- The portrait on the left: `drawImage(PORTRAIT_IMAGE, ..., width=PORTRAIT_SIZE, height=PORTRAIT_SIZE)`.
+- "The Keeper" (or whatever name you choose) in gold above the text, then `visibleText()` beside the portrait, `align='left'`.
+- A small "▼" in the bottom-right corner once `isLineDone()`, so the player knows to press again.
+
+**Watch out:**
+- **The key press that opens the dialogue must not also advance it.** Use `if`/`else`, not two separate `if`s.
+- **The pause has to come before `removeDeadEnemies` and the player update** in `onStep`, or the world keeps moving under the box.
+- **The merchant is a plain `Box` with no `update`.** Don't add it to `app.enemies`, or the attack and contact code will treat it as a target.
+- **`app.dialogue` is temporary**, like a timer. Only `'met-merchant'` goes in `worldState`.
+- **Coordinates:** the stall is drawn with `align='bottom'`, so the point you pass is its bottom center, not its top-left.
+
+**How to test it:**
+1. Enter the Steps from door H: the stall sits on the floor with its rug flat on the ground and not floating, and the merchant stands in the middle.
+2. Walk in front of it: the player draws over the stall, and the merchant turns to face you.
+3. The prompt appears only when you're close.
+4. Press Down: the box appears, the text types out, and the Charger freezes mid-patrol.
+5. Press Down mid-line: the line completes instantly. Press again: the next line starts, and "▼" appears only when a line is done.
+6. After the last line, the game continues right where it stopped.
+7. Talk again: the greeting this time. Die and come back: still the greeting.
+8. Jump with Up near the merchant: it only jumps. Attack the merchant: nothing happens.
+
+**Commit when it works:** `7b: merchant with stall, talk prompt, typewriter dialogue box`
+
+
+===== PROMPT (Dec 1, 2026 7:43 PM ET) =====
+also another question, for the item purchase, this is definitely improving the player's capacity, then correspondingly should we later enhance the boss as well, numerically?
+
+===== RESPONSE (Dec 1, 2026 7:43 PM ET) =====
+Don't make the boss react to what you buy. Tune it **once**, around what a typical player will have when they reach it. If the boss scaled with your purchases, buying would feel pointless: you pay 150 notes for the Heavy Nail and the boss quietly gets 150 notes' worth tougher. In Hollow Knight the bosses never change; getting stronger is the reward for exploring.
+
+**But I counted your economy, and the real problem is the opposite: the player can barely buy anything.**
+
+On one normal run to the boss:
+- Grotto: Crawler + Wisp = 4
+- Hall: 2 Crawlers = 4
+- Shaft: 2 Wisps = 4, and about 4 more when you pass through again
+- Steps: Charger 4, plus the wall cache 15
+- Grotto again on the way up: about 4
+
+**That's about 40 notes in total.** With the prices we planned (40–150), that buys one Lantern Oil and nothing else. The shop would be close to useless.
+
+**My suggestion: divide the prices by about four:**
+
+| Item | Old | New |
+|---|---|---|
+| Lantern Oil | 40 | 10 |
+| Echo Charm | 80 | 20 |
+| Quick Wrist | 100 | 25 |
+| Long Nail | — | 30 |
+| Mask Shard | 150 | 35 |
+| Heavy Nail | 150 | 40 |
+
+That's 160 to buy everything. A straight run gives you **one or two items** at the boss. A player who fights more (enemies come back each time you re-enter a room) can afford everything. Both are good outcomes.
+
+**For the boss, keep `BOSS_HEALTH = 30`.** I suggested 22–24 earlier, but the Heavy Nail **doubles** your damage (1 → 2), which turns the fight from 30 hits into 15. Lowering the health as well would make the fight too short for anyone who buys the nail. With 30:
+- No items: a long, hard fight. Your current experience ("my game beats me").
+- Heavy Nail and Mask Shard: noticeably easier, so the upgrades clearly matter.
+
+**How to check it, after 7c:** do one honest run without cheat keys. Count the notes when you reach the arena, buy what you can, and fight. If it's too easy or too hard, change constants then, not before. Prices and boss health are just numbers in `constants.py`, so it's a 30-second change.
+
+This also makes a good oral answer: "I priced the items from how many notes a player actually earns on the way to the boss, and tuned the boss for that loadout, rather than scaling it dynamically."
+
+
+===== PROMPT (Dec 1, 2026 8:56 PM ET) =====
+ok, i think we're ready for 7c
+
+===== RESPONSE (Dec 1, 2026 8:57 PM ET) =====
+Your line 272 fix works (`main.py` parses again) and the prompt says "↓ Talk" now.
+
+**Before 7c:** everything ended up in one commit, under the art message, and it's **not pushed yet** ("ahead of origin/main by 1 commit"). Since it isn't pushed, you can still fix the message. Run this in Kiro's terminal:
+```
+git commit --amend -m "7a-7b + art: notes currency, merchant with stall and typewriter dialogue; fix upside-down boss sprites; shop, item and HUD images (generated by Claude)"
+```
+Then **push**. (Leaving the message as it is and just pushing is also fine.)
+
+## Step 7c: the shop
+
+**Goal:** when the merchant finishes talking, the shop opens over the frozen, dimmed world. The merchant's goods are listed on the right with icons and prices, and your notes and what you own are on the left. Up/Down moves a highlight, Enter buys, Escape leaves. Buying something you can't afford makes the price flash red, and owned items show "SOLD." Upgrades take effect immediately and survive death.
+
+It's the biggest step of the three, so do it in three parts and test after each.
+
+### 7c-1: upgrades change the player's stats (no screen yet)
+
+Right now the stats are constants read directly: `PLAYER_DAMAGE` in `main.py`, `ATTACK_COOLDOWN` and `SLASH_WIDTH` in `player.py`, and `MAX_MASKS` in `player.py`, `checkLanterns` and the HUD. Each one becomes a **method on the player** that starts from the constant and adds the upgrade.
+
+**`constants.py`**
+- Item keys: `'maskShard'`, `'heavyNail'`, `'quickWrist'`, `'longNail'`, `'echoCharm'`, `'lanternOil'`
+- `QUICK_WRIST_SCALE = 0.7`, `LONG_NAIL_SCALE = 1.5`, `ECHO_SCALE = 1.5`, `OIL_HEAL = 2`, `MAX_OIL = 3`
+
+**`main.py`:** `app.upgrades = set()` in `onAppStart`. Pass it to the player exactly like abilities: `Player(x, y, app.abilities, app.upgrades)`.
+
+**`player.py`:** store `self.upgrades`, and add:
+- `maxMasks()`: `MAX_MASKS`, plus 1 with the Mask Shard
+- `damage()`: `PLAYER_DAMAGE`, plus 1 with the Heavy Nail
+- `cooldownFrames()`: `int(ATTACK_COOLDOWN * QUICK_WRIST_SCALE)` with the Quick Wrist, otherwise `ATTACK_COOLDOWN`
+- `slashWidth()`: `SLASH_WIDTH * LONG_NAIL_SCALE` with the Long Nail, otherwise `SLASH_WIDTH`
+
+Then replace each use of the old constants with these: `startAttack`, `slashBox`, the `self.masks` start value, `checkLanterns`, the damage in `updateAttack`, and the HUD's mask loop (`range(app.player.maxMasks())`).
+
+**Echo Charm:** in `dropNotes`, multiply the count by `ECHO_SCALE` when you own it (`int(...)`, so 2 → 3 and 4 → 6). Since the wall cache also goes through `dropNotes`, one change covers both.
+
+**A nice surprise for the Long Nail:** your slash is drawn as `drawOval(slash.x, ..., slash.width, ...)` using the slash box's own size. So a wider box automatically draws a wider slash. No image stretching needed.
+
+**Test before going on:** temporarily add `app.upgrades.add('heavyNail')` (and the others) in `onAppStart`. The boss should take 15 hits instead of 30, the slash should look longer, the HUD should show 6 masks, and so on. Then remove the test lines.
+
+### 7c-2: the items and the shop screen
+
+**`items.py` (new file)**
+- `Item` class: `key`, `name`, `price`, `description` (one short line), `icon` (the image path) and `kind` (`'upgrade'` or `'consumable'`).
+- `SHOP_ITEMS`: a list of six `Item`s. Prices as we discussed: Lantern Oil 10, Echo Charm 20, Quick Wrist 25, Long Nail 30, Mask Shard 35, Heavy Nail 40. Write the descriptions yourself, e.g. "A heavier blade. Each strike lands harder."
+
+**`shop.py` (new file): a `Shop` class**
+- `selected` (an index into `SHOP_ITEMS`), `flashTimer` and `message` (the merchant's reply at the bottom).
+- `move(step)`: `selected = (selected + step) % len(SHOP_ITEMS)`. **The `%` makes the cursor wrap** from the bottom row back to the top.
+- `isSoldOut(item, app)`: an upgrade you already own.
+- `buy(app)`:
+  - Sold out: message "That one's already yours."
+  - Can't afford: set `flashTimer`, message "Come back with more notes."
+  - Otherwise: subtract the price and apply it. An upgrade: add its key to `app.upgrades`, and **for the Mask Shard also give the new mask** (`player.masks += 1`). Oil: `app.oil += 1`, but only below `MAX_OIL`. Message "A fine choice."
+- `update()`: count `flashTimer` down.
+
+**`main.py`**
+- `app.shop = None` in `onAppStart`.
+- **Opening it:** where the dialogue closes (`advance()` returns `True`), set `app.shop = Shop()` instead of only closing the dialogue.
+- **`onKeyPress`:** right after the dialogue block, the same pattern. If a shop is open: Up/W calls `move(-1)`, Down/S calls `move(1)`, Enter calls `buy(app)`, Escape sets `app.shop = None`. Then `return`, so no other key does anything.
+- **`onStep`:** if a shop is open, update it and return (the world stays frozen).
+- **`onKeyHold`:** return early while a shop is open.
+- **`redrawAll`:** draw the world as usual, and the shop screen last.
+
+**`ui.py`: `drawShop(app)`**
+- A dark rectangle over the whole screen at about 60% opacity. The game stays visible, dimmed.
+- A panel in the middle. **Right side:** six rows, each with the icon, name and price (coin icon plus number). The selected row has a highlight behind it; sold-out rows are dimmed with "SOLD" instead of a price. While `flashTimer > 0`, the selected price is red.
+- **Left side:** your note count (coin plus number), your owned upgrades as small icons, and "Oil × n".
+- **Bottom:** the selected item's description, and under it the merchant's `message`.
+- A small hint line: "↑↓ choose · Enter buy · Esc leave."
+- Put the layout numbers (panel size, row height and so on) in `constants.py`, not inline.
+
+### 7c-3: using the Lantern Oil
+
+- `app.oil = 0` in `onAppStart`.
+- `OIL_KEYS = ('q',)`. In `onKeyPress` (normal play): if `app.oil > 0` and the player isn't at full masks, use one: `app.oil -= 1`, then heal `OIL_HEAL`, capped at `maxMasks()`.
+- HUD: a small oil icon with "× n" next to the notes counter, shown only when you have some.
+
+### Watch out
+
+- **`app.upgrades` must be the same set for the whole game**, like `app.abilities`. Never create a new one in `respawn`. That's what makes upgrades survive death (aliasing).
+- **The key that closes the dialogue must not also act in the shop.** Opening the shop and returning in the same branch handles it.
+- **Escape's key name in CMU Graphics is `'escape'`, and Enter's is `'enter'`.**
+- **`cooldownFrames()` must return an integer.** `18 * 0.7` is 12.6, and a timer counting down by 1 from 12.6 never hits exactly 0. Your `max(0, ...)` saves you here, but `int()` keeps it clean.
+- **The Mask Shard:** raising the maximum without adding the mask would show an empty slot right after you paid for it.
+
+### How to test it
+
+1. Finish talking: the shop opens, the world is dimmed and frozen, and the Charger doesn't move.
+2. Up/Down moves the highlight and wraps around at both ends.
+3. With 0 notes, Enter: the price flashes red, the "more notes" line appears, nothing changes.
+4. Use key 2 (or temporarily `app.notes = 500`), buy the Heavy Nail: the notes go down by 40, the row shows SOLD, and the boss now takes 15 hits.
+5. Buy the Mask Shard: 6 masks appear in the HUD, and the new one is **full**.
+6. Die: everything you bought is still yours.
+7. Buy 3 oils, try a 4th: refused. Take damage, press Q: +2 masks, and the count goes down.
+8. Escape: back to the game exactly where you were.
+
+**Commits:** one per part works well. For example, `7c-1: player stats read from upgrades (damage, cooldown, slash width, max masks, echo notes)`, then `7c-2: shop screen with items, buying, sold-out and can't-afford feedback`, then `7c-3: carry and drink Lantern Oil`.
+
+
+===== PROMPT (Dec 2, 2026 2:01 PM ET) =====
+7c done, forgot to tell you, btw do you think we should keep dummy for the final submission
+
+===== RESPONSE (Dec 2, 2026 2:02 PM ET) =====
+**7c isn't finished yet.** The shop screen is done and works well, but **the items don't do anything when you buy them yet**, and none of 7c is committed.
+
+**What's done, and done well:**
+- `items.py` and `shop.py` are clean. `move` wraps with `%`, and `buy` checks the cases in the right order: owned → oil full → can't afford → buy. Putting the "can carry no more oil" check **before** taking the money matters, so a refused purchase costs nothing.
+- The shop opens when the dialogue closes, freezes the world, and blocks held keys and releases too (good that you remembered `onKeyRelease`).
+- The layout is all there: dimmed world, panel, highlighted row, SOLD, prices with coin icons, description, the merchant's reply and the key hints.
+
+**What's missing:**
+1. **7c-1, the actual effects.** `player.py` hasn't changed. `app.upgrades` fills up, but nothing reads it: buying the Heavy Nail still does 1 damage, and so on. This is the most important missing part. It needs the four player methods (`maxMasks`, `damage`, `cooldownFrames`, `slashWidth`), the player receiving `app.upgrades`, and the Echo Charm line in `dropNotes`.
+2. **The Mask Shard's new mask**: in `buy`, also `app.player.masks += 1` (only once 7c-1 exists, or the HUD won't show the sixth slot).
+3. **7c-3, using oil**: you can buy it, but there's no Q key and no oil count in the HUD yet.
+4. **The left side of the shop**: it only shows notes. Add owned upgrade icons and "Oil × n" underneath. That's a short loop over `SHOP_ITEMS` checking `item.key in app.upgrades`.
+5. Optional: the red price flash. Your message line already gives feedback, so it's fine to skip.
+
+Small notes:
+- **Check the kaomoji on screen**: `( ・ω・)?` and `(*・ω・)ﾉ♡`. CMU Graphics' font may draw some of those characters as empty boxes. If so, use plain text.
+- `if app.dialogue or app.shop is not None` works, but only because Python reads it as `app.dialogue or (app.shop is not None)`. Writing `app.dialogue is not None or app.shop is not None` makes it obvious.
+- Key `6` now teleports to the Steps. That's fine, it's the merchant shortcut. Just remember for the readme that 6 = merchant, not invincibility as we'd planned.
+
+**Commit what you have now**, so it's safe: `7c (part): shop screen with items, selection, buying and sold-out/can't-afford messages`. Then do 7c-1 next.
+
+## The dummy
+
+Keep it, but make it a real **training dummy**. Right now it's a plain colored rectangle next to where you start, it **hurts you when you touch it** (`CONTACT_DAMAGE`), and it dies. A rectangle in the finished game looks unfinished, and a practice target that damages you feels wrong.
+
+Why keep it:
+- **It's a natural tutorial.** The first thing a new player does is hit something that can't hurt them, which shows how the attack works.
+- **It's useful in the oral.** You can show hit flash, knockback and hit-stop without being chased. After buying the Heavy Nail, its health drops by 2 per hit instead of 1, which **shows the upgrade working**.
+
+Three small changes:
+1. **Contact damage 0**: pass `0` instead of `CONTACT_DAMAGE` in `Dummy.__init__`.
+2. **It never breaks**: override `isAlive` to always return `True` (the same idea as the boss's override), and refill its health when it reaches 0.
+3. **A sprite**: I'll draw a wooden practice post with a burlap head and a hit-flash version, in the same style as the rest. Want me to make it?

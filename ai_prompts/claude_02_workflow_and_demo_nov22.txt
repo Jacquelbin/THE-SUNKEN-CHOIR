@@ -1,0 +1,168 @@
+Tool: Claude (Anthropic), claude.ai chat "Term project Guidance"
+Stage: Setting up the workflow, reviewing an AI demo (Nov 22)
+Prompts and responses copied word for word from my claude.ai data export
+(Dec 3, 2026). Tool calls and file attachments are not included.
+
+===== PROMPT (Nov 22, 2026 12:30 PM ET) =====
+do you think if i go to another chat and ask for it to do a short demo example game would help us to take reference? if so how'd you recommend the code length to be and it section division, i mean it's totally fine if you think that's a bit twisty for us, you could reject my proposal anyways, and a second question, if we were to begin our coding how long you think the code should be, say ignore the comments and stuff, just plain codes
+
+===== RESPONSE (Nov 22, 2026 12:31 PM ET) =====
+**1. A demo from another chat: yes, with two conditions.**
+
+It's a reasonable idea if you treat the demo as a throwaway prototype, not as the start of your project. The real value is feeling the hardest part (movement and collision) before you design anything around it.
+
+- **Log and cite it.** That chat counts as AI use. Its prompts go in your `ai_prompts` folder, and it goes in `citations`, even if no line of it ends up in your final code.
+- **Don't paste it into your project.** Read it, play it, take notes, then write your own version. Otherwise you're back to the all-at-once problem from your mini-project, plus code you didn't plan and will have to explain in the oral.
+
+Keep the demo small and focused on movement. A full mini-game would hand you a structure you'd be tempted to keep. I'd ask for:
+- **Size:** about 250–350 lines in one file, using CMU Graphics with MVC, classes and no external modules.
+- **Contents:** one room bigger than the screen, so the camera has to scroll. No enemies, shop or boss.
+- **Sections:**
+  1. Constants and the tile map, written as a list of strings
+  2. A `Player` class: position, velocity, gravity, run, jump with variable height
+  3. Collision with tiles: move on x and resolve, then move on y and resolve
+  4. Game feel: coyote time, jump buffering, one dash
+  5. A camera that follows the player
+  6. Input handling: `onKeyPress`, `onKeyRelease`, `onKeyHold`
+  7. Drawing, with only the visible tiles drawn
+
+You could also do this here instead of opening another chat. Either works, and I can write the prompt for you if you want the demo elsewhere.
+
+**2. Final project size: about 1,200–1,800 lines of plain code** for the scope we discussed (6–8 rooms, 2 abilities, 2–3 enemy types, a shop, one boss, a map screen). A rough breakdown:
+
+| Part | Lines |
+|---|---|
+| App states and screens (title, pause, game over, shortcuts) | 150–200 |
+| Player (movement, feel, abilities, attacks) | 250–350 |
+| Tiles, collision, room loading and transitions | 150–200 |
+| Camera, parallax, drawing rooms | 100–150 |
+| Enemies (a base class plus 2–3 types) | 150–250 |
+| Boss state machine (3 attacks plus phase 2) | 150–250 |
+| Currency, shop, HUD | 100–150 |
+| Map screen | 60–100 |
+| Effects (hit-stop, screen shake, particles) | 60–100 |
+
+The room layouts as text grids add another 100–200 lines, but that's data, not logic.
+
+For comparison, your mini-project was 469 lines including blank lines, so this is about 3–4 times bigger. Treat 1,800 as a ceiling, not a target. More lines don't raise your grade, but every line is something you could be asked about in the oral. If time gets tight, cut the map screen first and the shop second. Keep the abilities and the boss, because they make it a metroidvania.
+
+
+===== PROMPT (Nov 22, 2026 12:37 PM ET) =====
+a few more questions
+
+1. upon the actual coding, can we do something similar with homeworks? you tell me an abstract and a few hints if needed, and i'll code them myself and then run it, if errors happen you could help me with debugging, and hence i'll be pretty settled with understanding in preparing the oral assessment with ta's
+2. can i get a prompt for that demo game,  probably something like one-scene-map, with traps and mobs, a few interactive gears (1 or 2 at most), ignore boss fights for now, overall a small metroidvania game
+
+===== RESPONSE (Nov 22, 2026 12:37 PM ET) =====
+**1. Yes, that's the best approach for you.** It's the right fit for the oral exam, and it fixes the "everything at once" problem from your mini-project. For each step, it would go like this:
+
+- **I give you a short spec:** what this step should do, which classes and functions to write (names and what each one is responsible for), and how to test it ("if you walk into a wall, you stop flush against it, not inside it").
+- **Hints come in levels, and you ask for each one:**
+  1. A nudge in the right direction
+  2. The approach in plain English
+  3. Pseudocode
+  4. Real code, only for a few lines and only if you're stuck
+- **You write the code and run it.** If it breaks, paste the traceback, or describe what you see compared to what you expected. I'll explain *why* it's happening, so you can fix it yourself.
+- **When the step works, I ask you 2–3 questions about it**, like a TA would. That's your oral prep as you go.
+
+The honest constraint is pace. About 1,500 lines in roughly 12 days is 100–150 lines a day, which is a lot for a new coder writing everything by hand. If you fall behind, here's a reasonable compromise: you write the logic (physics, collision, enemies, boss), and I write some of the plain drawing code (menu screens, HUD layout). You'd read through that code until you understand it, cite it as AI-written, and log it.
+
+**2. Here's the prompt.** I made the demo a bit bigger than I suggested before, since you want enemies and mechanisms in it. Save this prompt and the reply in your `ai_prompts` folder.
+
+```
+I'm a beginner Python student. I want a small reference demo of a 2D
+metroidvania-style platformer so I can study how the systems fit together
+before designing my own project. I will NOT copy this code; I'll study it
+and rewrite my own version, so prioritize readability over cleverness.
+
+TECH CONSTRAINTS
+- Python, using CMU Graphics only (from cmu_graphics import *), MVC style:
+  onAppStart, onStep, onKeyPress, onKeyRelease, onKeyHold, redrawAll.
+- One file, about 450-600 lines. No external modules besides random/math.
+- Use small classes (Player, Enemy subclasses, Spike, Lever, Gate, etc.)
+  with named attributes. Never store objects as lists accessed by index.
+- Short functions with docstrings. Clear section headers as comments.
+- Constants (gravity, speeds, tile size, colors) at the top, no magic numbers.
+
+GAME CONTENT (one scene, no boss)
+- A single map larger than the screen (about 3 screens wide, 2 tall),
+  defined as a list of strings where each character is a tile type.
+- A camera that smoothly follows the player; only draw tiles on screen.
+- Player: run, jump with variable height (release early = shorter jump),
+  coyote time, jump buffering, gravity with a max fall speed.
+- Melee attack: a short slash hitbox in front of the player, with knockback
+  on enemies and a brief hit-stop (freeze for a few frames) on hit.
+- Player health (5 masks), invincibility frames + knockback when hurt,
+  respawn at the last checkpoint on death.
+- Traps: spike tiles that damage the player and send them to the last
+  safe ground position.
+- Mobs (2 types): a ground crawler that patrols and turns at walls/ledges,
+  and a flyer that drifts toward the player when nearby.
+- Interactive mechanisms (2 only): a lever that, when hit, opens a gate
+  elsewhere on the map; and a horizontally moving platform that carries
+  the player.
+- One ability pickup (dash) placed so that a gap in the map can only be
+  crossed after collecting it. This is the metroidvania "gate".
+- Small HUD: health masks and a currency counter (enemies drop coins).
+
+VISUAL STYLE
+- Simple shapes only, but deliberate: dark blue-gray background, two
+  parallax background layers, a limited palette of 4-5 colors, a pale
+  player silhouette. Consistent, not cluttered.
+
+CODE ORGANIZATION (in this order, with header comments)
+1. Constants and the map
+2. Tile helpers (tile at a position, is a tile solid)
+3. Player class (movement, abilities, health)
+4. Collision: move on x and resolve, then on y and resolve
+5. Enemy classes
+6. Traps and mechanisms
+7. Camera
+8. Controller (key handlers and onStep)
+9. View (all drawing functions)
+10. runApp
+
+After the code, give me a short list explaining how the collision system
+works and how the camera offset is applied when drawing, in plain English.
+```
+
+When you have the demo, play it before you read the code. Note what feels good and what feels off. Then we'll start step 1 here, with you writing the code.
+
+
+===== PROMPT (Nov 22, 2026 1:31 PM ET) =====
+admittedly, terrible as expected, a perfect demonstration of the "enough to play" symptom, which is something later we should definitely focus on, perhaps when you tell me to write something, after i code them, you also tell me what it does, and i'll consider whether it reaches my expectation or not
+
+===== RESPONSE (Nov 22, 2026 1:32 PM ET) =====
+I agree the demo plays like "good enough to finish," not like a game you'd want to keep playing. Still, it's worth separating two things, because they matter differently for you.
+
+**The code is decent, and some of it is worth learning from:**
+- Collision done one axis at a time
+- A camera that stores the world position of the screen's top-left corner, with drawing that subtracts it
+- Constants at the top instead of magic numbers
+- Timers that count down to zero to handle coyote time, jump buffering and invincibility frames
+
+Your project needs all of these, and the way it does them is a reasonable pattern.
+
+**The experience is shallow, and that's where your grade is.** Here's why it feels flat:
+- **No feedback.** A hit is a 5-frame freeze and a color swap. Nothing shows up in the world when you land a hit, take damage or die.
+- **Enemies don't do anything interesting.** One walks back and forth, the other drifts toward you. Neither gives you a reason to time your moves.
+- **The ability doesn't change anything.** You use the dash exactly once, for the one gap it was made for, and it never matters again.
+- **The level is a corridor.** You go down, then up, then you're done. There's no choice, no secret, and nothing to come back to.
+- **Coins have no purpose.**
+
+**It also has a few code habits you shouldn't copy:**
+- It writes `!= None` instead of `is not None`.
+- It checks enemy types with `isinstance` inside the drawing code, when each enemy should draw itself.
+- It assumes there's exactly one lever and one platform (`app.lever`, `app.platform`). That stops working as soon as you have a second room.
+- It ignored the length limit, and that's the "enough to play" problem too: it added more features instead of making the ones it had better.
+
+**Your workflow idea is good, with one change: set the expectation before you code, not after.** If I only explain what the code does once it's written, you'll be judging "does it work" again. Here's what I'd suggest for each step:
+1. **The experience goal comes first, and you write it.** For example: "Landing a hit should feel heavy: the enemy jolts, there's a burst of particles, the screen shakes slightly."
+2. **I give the spec and hints**, using the hint levels from before.
+3. **You write the code and run it.**
+4. **I explain what your code actually does**, and point out exactly where it falls short of your goal from step 1.
+5. **You decide:** polish it further or move on.
+
+That way "terrible" becomes something you can measure: it didn't meet the goal you set.
+
+**Next up:** your first mentor meeting is due tomorrow, so the next step should be the one-page design doc. To start it, tell me what you noticed while playing that felt the worst. Those become our "never do this" rules, and they're a good thing to bring to the meeting.

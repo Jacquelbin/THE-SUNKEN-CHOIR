@@ -1,0 +1,198 @@
+Tool: Claude (Anthropic), claude.ai chat "Term project Guidance"
+Stage: Step 1: rooms, movement, collision (Nov 23-25)
+Prompts and responses copied word for word from my claude.ai data export
+(Dec 3, 2026). Tool calls and file attachments are not included.
+
+===== PROMPT (Nov 22, 2026 2:25 PM ET) =====
+later, im done with creating the essential files, what's our actual first step
+
+===== RESPONSE (Nov 22, 2026 2:25 PM ET) =====
+Since step 1 (movement and collision) is big, I'll split it into small pieces. You don't need the movement experience goal for the first one, because it has no movement yet.
+
+## Step 1a: draw a room from text
+
+**Goal:** a static room, with no player yet. You write the layout as text, and it shows up on screen as tiles. Change one character in the text, rerun, and the room changes.
+
+**What to write:**
+
+**`constants.py`**
+- `SCREEN_WIDTH`, `SCREEN_HEIGHT`, `TILE`
+- Two colors: one for the background, one for rock tiles
+- The tile characters as constants, for example `SOLID = '#'` and `AIR = '.'`
+
+**`room_data.py`**
+- `ROOM_1`: a list of strings, one string per row of tiles. To start, make it exactly one screen (with 1024×576 and 32-pixel tiles, that's 32 columns × 18 rows). Walls on all four edges, plus a few floating platforms and a step or two.
+
+**`room.py`**: a `Room` class
+- `__init__(self, layout)`: stores the layout, plus the number of rows and columns
+- `tileAt(self, col, row)`: returns the character at that tile. **Anything off the map counts as solid**, so the player can never fall out of the world.
+- `isSolidAt(self, x, y)`: takes a *pixel* position, converts it to a tile, and returns True or False
+- `draw(self)`: draws a rectangle for each solid tile. This file needs `from cmu_graphics import *` because it draws.
+
+**`main.py`**
+- `onAppStart`: creates `app.room = Room(ROOM_1)`
+- `redrawAll`: fills the background, then calls `app.room.draw()`
+
+**How to test it:**
+1. The room on screen matches the text. Change a `.` to `#` and confirm it appears.
+2. Temporarily add these lines at the end of `onAppStart` and check what they print:
+   - `print(app.room.isSolidAt(5, 5))` → `True` (top-left wall)
+   - `print(app.room.isSolidAt(TILE * 1.5, TILE * 1.5))` → `False`, assuming tile (1, 1) is air in your layout
+   - `print(app.room.isSolidAt(-10, 0))` → `True` (off the map)
+
+**Watch out for:**
+- **Rows vs. columns.** A row number goes with y and a column number goes with x, so you index the layout as `layout[row][col]`, not `[x][y]`. This is the most common bug at this stage.
+- **Uneven rows.** Every string has to be the same length, or the room will draw wrong or crash.
+
+When you're stuck, ask for a hint and say which level: 1 is a nudge, 2 is the approach in plain English, 3 is pseudocode, 4 is a few lines of actual code.
+
+When it works, paste your code here. I'll explain what it does and ask you 2–3 questions about it, the kind a TA would ask in the oral. Then commit and push.
+
+While you work, think about the experience goal for movement: snappy or floaty, heavy or light. That's step 1b.
+
+
+===== PROMPT (Nov 25, 2026 12:44 PM ET) =====
+for constants i added the following
+JUMP_SPEED = 12
+JUMP_CUT = 0.4
+COYOTE_FRAMES = 6
+JUMP_BUFFER_FRAMES = 6
+JUMP_KEYS = ('space', 'w', 'up')
+and for player the following:
+from constants import JUMP_SPEED, JUMP_CUT, COYOTE_FRAMES, JUMP_BUFFER_FRAMES
+
+init addition:
+self.coyoteTimer = 0
+self.jumpBufferTimer = 0
+self.jumpHeld = False
+    def pressJump(self):
+        self.jumpHeld = True
+        self.jumpBufferTimer = JUMP_BUFFER_FRAMES
+
+    def releaseJump(self):
+        self.jumpHeld = False
+        if self.vy < 0:
+            self.vy *= JUMP_CUT
+
+    def startJump(self):
+        self.vy = -JUMP_SPEED
+        if not self.jumpHeld:
+            self.vy *= JUMP_CUT
+
+        self.onGround = False
+        self.coyoteTimer = 0
+        self.jumpBufferTimer = 0
+
+and these extra ones in front of the existing ones
+        wasOnGround = self.onGround
+
+        if self.jumpBufferTimer > 0 and self.coyoteTimer > 0:
+            self.startJump()
+        if self.onGround:
+            self.coyoteTimer = COYOTE_FRAMES
+
+            # Use an early jump press on the landing frame.
+            if self.jumpBufferTimer > 0:
+                self.startJump()
+        elif not wasOnGround:
+            self.coyoteTimer = max(0, self.coyoteTimer - 1)
+
+        self.jumpBufferTimer = max(0, self.jumpBufferTimer - 1)
+and finally for main
+from constants import JUMP_KEYS
+def onKeyPress(app, key):
+    if key in JUMP_KEYS:
+        app.player.pressJump()
+
+
+def onKeyRelease(app, key):
+    if key in ('left', 'right', 'a', 'd'):
+        app.player.inputDirection = 0
+    elif key in JUMP_KEYS:
+        app.player.releaseJump()
+...and with that jump is successfully operated in the game, one small issue i had is that when the character is below one plate, and clicked jump, it will "teleport" above the plate, which i think is something not expected, debugging that throught most lines which i was right about it, should be dealing with collision, 
+turns out to change this line
+tileBottom = (head // TILE) * TILE
+to the following:
+tileBottom = (head // TILE + 1) * TILE
+since we want to achieve on a ceiling hit, align the player's head with the bottom edge of the tile... but my question is that can we add any other numbers apart from 1 tho? 
+anyways, interesting to find out tho
+
+===== RESPONSE (Nov 25, 2026 12:44 PM ET) =====
+Jumping works, and you found and fixed a real bug yourself. That's exactly how this is supposed to go.
+
+**Can it be a number other than 1? No.** Here's why:
+- `head // TILE` is the **row** of the rock tile your head poked into.
+- That row's **top** edge is at `row * TILE`, and its **bottom** edge is at `(row + 1) * TILE`, which is also where the next row starts.
+- A ceiling hit means "put my head just under the rock," so it has to be the bottom edge. That makes it `+ 1`.
+
+The other values show what each choice does:
+- **`+ 0`:** your head goes to the *top* of the rock tile, so your whole body sits inside it. On the next step, the floor check finds rock under your feet and pushes you up onto the platform. That's the "teleport" you saw.
+- **`+ 2`:** you'd snap a full tile *below* the ceiling, a 32-pixel jump downward, possibly into the floor.
+
+The same idea explains your landing code. `(feet // TILE) * TILE` is the *top* of the tile under your feet, so there's no `+ 1` there.
+
+**Review of your jump code:**
+- **`jumpHeld` in `startJump` is a smart addition.** Suppose you tap jump just before landing and let go in the air. `releaseJump` sees you falling (`vy ≥ 0`), so it can't cut anything. Then the buffered jump fires as a full jump even though you only tapped. Your check catches that and gives a short hop. Be ready to explain this case, because it isn't obvious. (If Kiro suggested it, cite it.)
+- **The update logic works, but it's more complicated than it needs to be.** There are two places that start a jump, and `wasOnGround` doesn't really change anything. Its only effect is in the step where you just jumped, when the coyote timer is already 0. Here's a simpler version that does the same thing:
+  ```python
+  if self.onGround:
+      self.coyoteTimer = COYOTE_FRAMES
+  else:
+      self.coyoteTimer = max(0, self.coyoteTimer - 1)
+  if self.jumpBufferTimer > 0 and self.coyoteTimer > 0:
+      self.startJump()
+  self.jumpBufferTimer = max(0, self.jumpBufferTimer - 1)
+  ```
+  Refilling the coyote timer *before* the check is what covers the landing-frame case your second `startJump` handled. It's optional, but simpler code is easier to defend in the oral.
+- Still to do from last time: docstrings, and `LEFT_KEYS`/`RIGHT_KEYS` constants instead of `('left', 'right', 'a', 'd')`.
+
+Commit and push ("Step 1d: jumping"), and update `time_log`.
+
+## Step 1 is done: oral check
+
+Answer in your own words. Rough is fine, and I'll tell you what a TA would want added.
+
+1. Why do we move on x and resolve collisions, *then* move on y and resolve, instead of moving on both at once?
+2. Why must `MAX_FALL_SPEED` be less than `TILE`?
+3. Why does `moveAndCollideY` use `ceil(...) - 1` for the right edge?
+4. Running uses `onKeyHold`, but jumping uses `onKeyPress`. Why?
+5. What are coyote time and jump buffering, and what would a player feel without them?
+6. Walk through what happens if you press jump 3 frames before landing.
+
+Pacing note: mentor meeting #2 is due Monday, and you're on track. Step 2 (camera and rooms bigger than the screen) comes next, then combat.
+
+
+===== PROMPT (Nov 25, 2026 12:47 PM ET) =====
+move one axis at a time so I know which movement caused a collision. If moving right puts me inside a wall, I fix x and clear vx. Then I can still fall. Doing X first also means that when I walk off a platform, the Y check uses my new position and detects that there’s no floor under me.
+
+===== RESPONSE (Nov 25, 2026 12:48 PM ET) =====
+That's a strong answer. The key idea is there: moving one axis at a time tells you *which* movement caused the overlap, so you know which direction to push the player out.
+
+**What would make it complete: give the example of what goes wrong without it.** Suppose you're falling diagonally toward the corner of a platform and end up overlapping it. With both axes moved at once, the game can't tell whether you hit the side or the top. Should it push you left, or push you up? Guess wrong and you get snapped onto the top of a wall you only brushed, or stuck against a floor. One example like this shows the TA you understand the *problem*, not just the rule.
+
+**A small correction on your second point.** Walking off a platform would still work with Y first. The fall would just start one frame later. That's true, but not really why we split the axes. Lead with the first idea and keep the second as a side note.
+
+Your "then I can still fall" also points at something worth saying directly: since a wall only clears `vx`, you keep sliding down along walls instead of sticking to them.
+
+Next, question 2: what is tunneling, and which constant prevents it?
+
+
+===== PROMPT (Nov 25, 2026 12:49 PM ET) =====
+tunneling is when the player moves from above a platform to below it in one frame. since the collision only looks at where the feet end up, it misses the platform
+
+===== RESPONSE (Nov 25, 2026 12:49 PM ET) =====
+That's correct, and well put: the check only looks at where the player *ends up*, not the path in between.
+
+You left out the second half: **which constant prevents it, and why that value works?** One sentence is enough.
+
+
+===== PROMPT (Nov 25, 2026 12:51 PM ET) =====
+max_fall_speed = 12 prevents it since a platform is 32 pixel thick, it can't surpass that limit
+
+===== RESPONSE (Nov 25, 2026 12:51 PM ET) =====
+That's right. The rule to state in the oral is **`MAX_FALL_SPEED` must be less than `TILE`**. 12 is just a value that satisfies it. If one step moves the player less than a tile, the feet can't skip over a 32-pixel platform: at some step they have to end up inside it, and the check catches that.
+
+The same rule covers other directions too. `JUMP_SPEED` (12, moving upward into ceilings) and `RUN_SPEED` (4, moving into walls) are also less than a tile. If a TA asks "could the player tunnel through a ceiling?", the answer is no, for the same reason.
+
+Question 3: why does the X check use the last pixel *inside* the bottom of the body, while the landing check uses the pixel *below* the feet?

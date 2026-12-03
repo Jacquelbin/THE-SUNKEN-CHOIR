@@ -1,0 +1,171 @@
+Tool: Claude (Anthropic), claude.ai chat "Term project Guidance"
+Stage: Step 4: enemies (Nov 28)
+Prompts and responses copied word for word from my claude.ai data export
+(Dec 3, 2026). Tool calls and file attachments are not included.
+
+===== PROMPT (Nov 28, 2026 12:06 PM ET) =====
+back to work !!! let's get started with step 4 then
+
+===== RESPONSE (Nov 28, 2026 12:07 PM ET) =====
+Welcome back. Let me check that last night's work got committed before we start.
+Step 3c never got committed. Your last commit is still the 3b one from yesterday afternoon. Before starting step 4, commit and push now ("Step 3c: player damage, invincibility, screen shake, respawn"), and update yesterday's time log entry if you haven't. It'll be dated today, but your time log shows when the work happened, which your TA already said is fine.
+
+## Step 4: enemies, in three parts
+
+- **4a: the Crawler**, plus placing enemies from the room data instead of hard-coding them. ← now
+- **4b: the Wisp**, a flyer that drifts toward you.
+- **4c: the Charger**, with a tell, a dash and a recovery, as a state machine.
+
+**Experience goal (from the roadmap, change it if you like):** every enemy gives you a reason to time your moves, and you can read what it's about to do. For the Crawler specifically: a predictable patrol that teaches spacing.
+
+## Step 4a: the Crawler, and enemies from room data
+
+**Goal:** Crawlers walk back and forth on floors and platforms, turning at walls and at platform edges, never falling off. Hitting one knocks it back, then it resumes patrolling. Every room spawns its own enemies when you enter it, and again when you respawn.
+
+**1. Placing enemies with markers**
+- In `room_data.py`, generalize `makeRoom`'s `doors` list into `markers`: a list of `(char, col, row)` that writes any character into the layout. Doors use it, and so do enemies (`'c'` for a Crawler, `'d'` for the dummy).
+- In `Room`, while scanning for doors, also collect enemy markers into `self.enemySpawns`, a list of `(char, col, row)`. Use a constant `ENEMY_CHARS = 'cd'`. Marker tiles count as air, since only `#` is solid.
+- In `enemies.py`, a dictionary `ENEMY_TYPES = {'d': Dummy, 'c': Crawler}` maps each marker to its class, plus a function `makeEnemy(char, col, row)`. It creates the enemy, then places it centered in that tile with its feet on the tile's bottom edge.
+- In `main.py`, a `loadEnemies(app)` builds a fresh enemy list from `app.room.enemySpawns`. Call it from both `enterRoom` and `respawn`, and delete the hard-coded dummy.
+
+**2. Restructuring `Enemy` a little**
+- `applyPhysics(room)` should only do gravity, movement and collisions, and **return what it hit**: `(hitWall, onFloor)`. Move the friction line out of it.
+- Add `knockbackTimer` (`ENEMY_KNOCKBACK_FRAMES = 10`), set in `takeHit`.
+- The base `Enemy.update` (used by the dummy): count timers down, apply friction, then `applyPhysics`.
+
+**3. `Crawler(Enemy)`**
+- Constants: `CRAWLER_WIDTH = 26`, `CRAWLER_HEIGHT = 18`, `CRAWLER_SPEED = 1.2`, `CRAWLER_HEALTH = 3`, `CRAWLER_COLOR`. It deals contact damage.
+- `direction = 1`
+- Its own `update(room)`:
+  1. Count timers down.
+  2. While knocked back, apply friction. Otherwise, walk: `vx = direction * CRAWLER_SPEED`.
+  3. `hitWall, onFloor = self.applyPhysics(room)`
+  4. If it isn't being knocked back, and it either hit a wall or is on the floor with **no ground ahead**, flip `direction`.
+- `groundAhead(room)`: check the pixel just past its front foot and one pixel below its feet. If that pixel isn't solid, the floor ends there.
+- `draw`: a body plus an eye on the side it's walking toward, so players can read where it's heading.
+
+**4. `room_data.py`:** put two Crawlers in the grotto, one on the floor and one on the widest platform, and one in the hall.
+
+**Watch out:**
+- **Without the knockback check, a Crawler hit near a ledge can flip its direction mid-slide** and walk off. That's why turning only happens when `knockbackTimer` is 0.
+- **Probe one pixel *below* the feet, not at the feet.** At the feet, the probe is inside the air tile the Crawler stands in, and it would think every floor has ended.
+- **Build enemies fresh on every room entry.** If you reuse old objects, dead Crawlers stay dead forever.
+
+**How to test it:**
+1. Crawlers patrol, turning at walls and at both edges of their platform.
+2. Hit one: it gets knocked back, then walks again in a sensible direction.
+3. Three hits kills it.
+4. Touching one hurts you, using everything from 3c.
+5. Kill one, leave the room and come back: it's back.
+6. Die: everything respawns.
+
+
+===== PROMPT (Nov 28, 2026 2:09 PM ET) =====
+4a done, worked pretty well from my side, the crawler's ai works pretty self-explanatory
+
+===== RESPONSE (Nov 28, 2026 2:09 PM ET) =====
+4a works, and I traced the logic. Crawlers patrol, turn at walls and edges, respawn per room, and `makeEnemy` plus the `ENEMY_TYPES` dictionary is clean. Before the review: **your 3c commit exists but isn't pushed.** GitHub still has 3b as its latest. Click **Sync Changes** → **OK**, and after that, commit and push 4a.
+
+**What your 4a code does:**
+- **Placement:** `makeRoom` writes marker characters into the layout, `Room` collects every enemy character with its position into `enemySpawns`, and `loadEnemies` builds fresh enemies from that list every time a room loads. `makeEnemy` looks up the class in the dictionary, creates it, then centers it in the tile with its feet on the tile's bottom.
+- **The Crawler** walks at a fixed speed and checks the pixel just past its front foot, below floor level. If that isn't rock, or it hits a wall, it turns around.
+- **You added something I didn't ask for:** while being knocked back, a Crawler that's sliding toward a ledge stops instead of falling off. That's a reasonable design choice, and worth mentioning in the oral as a decision you made. The alternative, letting players knock enemies off platforms or into spikes later, can also be fun. Either is defensible.
+
+**Small things:**
+- The hall has no Crawler yet. Add one when you get a chance.
+- `respawn`'s docstring still says "a fresh dummy".
+- The eye uses `'black'` and the numbers 6, 3, 4.
+
+**For your Dec 3 cleanup list:** the `"""` strings used as comments keep spreading. There's now one loose in `constants.py` (after `CRAWLER_COLOR`), plus new ones in `makeEnemy` and `Crawler.draw`, on top of the older ones in `room.py`, `collision.py` and `player.py`. A docstring is only the *first* string under a `def` or `class`; everything else should use `#`. Graders read every file, so plan 20 minutes for one pass through all of them.
+
+## Step 4b: the Wisp
+
+**Goal:** a Wisp hovers in place until you get close, then drifts toward you, speeding up gently. It never passes through walls, never falls, and gets knocked back like any enemy.
+
+**`constants.py`**
+- `WISP_SIZE = 20`, `WISP_HEALTH = 2`, `WISP_COLOR`
+- `WISP_ACCELERATION = 0.08`, `WISP_MAX_SPEED = 1.8`, `WISP_SIGHT_RANGE = 220`
+- Add `'w'` to `ENEMY_CHARS`.
+
+**`enemies.py`**
+- **Enemies now need to know where the player is.** Change every `update` to `update(self, room, player)`. The Dummy and Crawler simply ignore `player`. In `main.py`, pass `app.player`.
+- **Gravity becomes optional:** give `Enemy` an attribute `usesGravity = True` that `applyPhysics` checks. The Wisp sets it to False.
+- `Wisp(Enemy)`, with its own `update(room, player)`:
+  1. Count timers down.
+  2. **If knocked back:** apply friction to both `vx` and `vy`.
+  3. **Otherwise, if the player is within sight range:** compute `dx` and `dy` from the Wisp's center to the player's center, and the distance between them. Add `dx / distance * WISP_ACCELERATION` to `vx`, and the same for `vy`.
+  4. **Otherwise:** slow down with friction, so it settles into a hover.
+  5. **Cap the speed:** if the overall speed (the length of `(vx, vy)`) exceeds the max, scale *both* components down by the same factor.
+  6. `applyPhysics(room)`
+- `draw`: a circle. Optionally, add a gentle up-and-down bob in the drawing only, using a counter and `sin`.
+
+**`room_data.py`:** add 1–2 Wisps in the grotto, high up near the later platforms.
+
+**Watch out:**
+- **Dividing by the distance:** if the Wisp sits exactly on the player, the distance is 0 and Python crashes. Use `max(1, distance)`.
+- **Cap the overall speed, not each axis separately.** Capping `vx` and `vy` independently lets a Wisp moving diagonally go about 1.4 times faster than the max.
+- **Wisps can get stuck behind walls** while chasing you. That's fine and even a little funny; there's no pathfinding. Just make sure they slide along the wall instead of jittering.
+
+**How to test it:**
+1. A Wisp hovers when you're far away and drifts toward you once you get close.
+2. If you run away out of range, it slows down and stops.
+3. It never passes through walls or floors and never falls.
+4. Hitting it knocks it back, then it comes after you again.
+5. It dies in 2 hits and hurts you on contact.
+6. Crawlers and the dummy still behave exactly as before.
+
+
+===== PROMPT (Nov 28, 2026 3:06 PM ET) =====
+go ahead, 4c is the last part of step 4 right?
+
+===== RESPONSE (Nov 28, 2026 3:07 PM ET) =====
+Yes, 4c finishes step 4. Enemy drops (currency) come later, with the shop in step 7, since nothing uses them yet.
+
+## Step 4c: the Charger, your first state machine
+
+**Goal:** the Charger patrols slowly. When you're on its level and close, it stops, visibly winds up for about half a second, then dashes across the floor in a straight line. Afterward it's dazed for a moment: that's your chance to hit it. It's the first enemy that rewards reading its tell, and the boss uses exactly the same pattern.
+
+**The state machine**
+
+| State | What it does | Moves to |
+| --- | --- | --- |
+| `'patrol'` | Walks slowly, turns at walls and ledges (like the Crawler) | `'windup'` when it sees you |
+| `'windup'` | Stands still, flashes, faces you; **locks its charge direction** | `'charge'` when the timer runs out |
+| `'charge'` | Moves fast in the locked direction | `'recover'` on hitting a wall, reaching a ledge, or the timer running out |
+| `'recover'` | Stands still, drawn dimmer | `'patrol'` when the timer runs out |
+
+**`constants.py`**
+- `CHARGER_WIDTH = 28`, `CHARGER_HEIGHT = 26`, `CHARGER_HEALTH = 4`, `CHARGER_COLOR`
+- `CHARGER_PATROL_SPEED = 0.8`, `CHARGER_CHARGE_SPEED = 7` (under a tile, so no tunneling)
+- `CHARGER_SIGHT_RANGE = 260` (horizontal), `CHARGER_SIGHT_HEIGHT = 40` (how far above or below still counts as "on its level")
+- `WINDUP_FRAMES = 36`, `CHARGE_FRAMES = 50`, `RECOVER_FRAMES = 45`
+- Add `'h'` to `ENEMY_CHARS`.
+
+**`enemies.py`**
+- **Move `groundAhead` from `Crawler` up into `Enemy`**, since any walking enemy can use it now. The Crawler keeps working unchanged.
+- `Charger(Enemy)` with `state = 'patrol'`, `stateTimer = 0`, `direction = 1`
+- `enterState(name, frames)`: sets the state and restarts its timer. **Every state change goes through this method**, so you can never forget to reset the timer.
+- `update(room, player)`:
+  1. Count down the flash, knockback and state timers.
+  2. **If knocked back:** apply friction and physics, and skip the state logic this step.
+  3. **Otherwise**, call the method for the current state: `updatePatrol`, `updateWindup`, `updateCharge` or `updateRecover`. One method per state keeps each one short, and it's easy to point to in the oral.
+  4. Apply physics. The charge state needs the wall result, so have the state methods use what `applyPhysics` returns, or check walls inside `updateCharge`.
+- `seesPlayer(player)`: True if the horizontal distance between centers is under the sight range **and** the vertical distance is under the sight height. A player on a platform above doesn't trigger it.
+- **Super armor during the charge:** override `takeHit`. While charging, it loses health and flashes but **isn't** knocked back. Otherwise, call the normal `takeHit`. This makes the charge feel heavy and gives the player a reason to dodge instead of trading hits.
+- `draw`: during windup, alternate between its color and white every few frames, and maybe tremble by a pixel or two. During recover, draw it dimmer. The tell has to be impossible to miss.
+
+**`room_data.py`:** put one Charger on the hall's floor. It's flat and open, which is ideal.
+
+**Watch out:**
+- **Lock the direction at the start of the windup**, not every frame of the charge. Otherwise it turns to chase you mid-charge, and jumping over it stops working as a dodge.
+- **A charge must stop at ledges**, using `groundAhead` with the charge direction, or it flies off platforms.
+- **The state timer only matters in timed states.** Patrol doesn't need a timer, so don't let it accidentally switch states when the timer hits 0.
+
+**How to test it:**
+1. Far away or on a higher platform: it just patrols.
+2. Same level and close: it stops, flashes clearly for about half a second, then dashes.
+3. Jump over it during the charge. It passes underneath and doesn't turn around mid-charge.
+4. The charge ends at a wall, at a ledge (it never falls off), or after its time runs out.
+5. While it's dazed, you can hit it freely.
+6. Hits during the charge flash it but don't knock it back. Hits in other states do.
+7. It dies in 4 hits, and all other enemies still work.

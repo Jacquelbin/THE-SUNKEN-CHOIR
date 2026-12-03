@@ -1,0 +1,139 @@
+Tool: Claude (Anthropic), claude.ai chat "Term project Guidance"
+Stage: Step 3: combat (Nov 27-28)
+Prompts and responses copied word for word from my claude.ai data export
+(Dec 3, 2026). Tool calls and file attachments are not included.
+
+===== PROMPT (Nov 27, 2026 4:51 PM ET) =====
+alr... move on to 3a
+
+===== RESPONSE (Nov 27, 2026 4:52 PM ET) =====
+I added the step 2 questions to your practice doc. For the experience goal, I'll use the roadmap's for now: **landing a hit feels heavy, taking a hit is unmistakable and fair.** Change it whenever you like.
+
+## Step 3a: the slash
+
+**Goal:** press the attack key and a slash appears in front of you for a moment. A training dummy in the room registers **exactly one hit per swing**, even though the slash overlaps it for several frames.
+
+**`constants.py`: add**
+- `ATTACK_KEYS = ('j', 'x')`: J for your right hand while using WASD, X for arrow-key players
+- `ATTACK_FRAMES = 8`: how long the slash stays out
+- `ATTACK_COOLDOWN = 18`: frames before you can swing again (counted from the start of the swing)
+- `SLASH_WIDTH = 40`, `SLASH_HEIGHT = 28`, `SLASH_COLOR`
+- `DUMMY_WIDTH = 24`, `DUMMY_HEIGHT = 32`, `DUMMY_COLOR`
+
+**`collision.py`: add**
+- `class Box`: just `x`, `y`, `width`, `height`. It's for hitboxes that aren't bodies.
+- `boxesOverlap(a, b)`: True if two rectangles overlap. The idea: two rectangles overlap **unless** one is entirely to the left of, right of, above, or below the other. Turn that into four comparisons.
+- It works on anything with `x`, `y`, `width` and `height`, so you can pass a `Box`, the `Player` or a dummy directly. That's a good point to make in the oral.
+
+**`player.py`**
+- New attributes: `attackTimer = 0`, `attackCooldown = 0`, and `alreadyHit = set()`
+- `startAttack()`: only if the cooldown is 0. Set both timers, and empty `alreadyHit` for the new swing.
+- `slashBox()`: returns a `Box` just past the player's right side if `facing` is 1, or just past the left side if it's -1, vertically centered on the player.
+- Count both timers down in `update`.
+- In `draw`: while `attackTimer > 0`, also draw the slash. A translucent oval works well (`opacity=`).
+
+**`enemies.py` (new file): a `Dummy` class**
+- Position and size, `hitCount = 0`, and `draw(camera)`
+- It stands still, with no gravity yet.
+- For now, change its color depending on `hitCount` (or show the number with `drawLabel`), so you can see hits register.
+
+**`main.py`**
+- `onAppStart`: `app.enemies = [Dummy(...)]`, placed standing on the grotto floor. Use a list now; step 4 will fill it from the layout.
+- `enterRoom`: set `app.enemies = []` for now, since the dummy only lives in the grotto.
+- `onKeyPress`: attack keys call `startAttack()`.
+- `updateAttack(app)`, called from `onStep` after the player moves: if the slash is out, get its box. For every enemy it overlaps that **isn't** in `alreadyHit`, add 1 to its `hitCount` and add it to `alreadyHit`.
+- `redrawAll`: draw the enemies before the player.
+
+**Watch out:**
+- **Attack on `onKeyPress`, not `onKeyHold`**, like jumping. Holding the key should not keep swinging.
+- **Which side the slash is on depends on `facing`.** Make sure turning around and attacking immediately puts the slash on the new side.
+
+**How to test it:**
+1. The slash appears on the side you're facing, including right after turning.
+2. Holding the attack key swings once.
+3. Spamming the key can't swing faster than the cooldown.
+4. Each swing that reaches the dummy adds **exactly 1**, never 2 or more.
+5. A slash that stops just short of the dummy adds nothing.
+6. Attacking works in the air too.
+
+Ask for a hint level if you get stuck, especially on `boxesOverlap`.
+
+
+===== PROMPT (Nov 27, 2026 5:26 PM ET) =====
+check 3a now
+
+===== RESPONSE (Nov 27, 2026 5:27 PM ET) =====
+3a works. I traced it: every swing adds exactly 1, a held key swings once, and the slash flips with `facing`. Here's what your code does:
+
+- **`boxesOverlap`** checks whether the two rectangles are separated on any side: one fully left of, right of, above or below the other. If none of those is true, they overlap. Using `<=` means rectangles that only touch at an edge don't count. That's the right choice.
+- **`slashBox`** builds a hitbox just past whichever side you face, vertically centered on the player. Since it's computed fresh each frame, turning mid-swing moves it too.
+- **`updateAttack`** registers each enemy at most once per swing using `alreadyHit`, and `startAttack` clears the set at the start of each new swing.
+
+**One design point: the attack timers live in the wrong file.** `updateAttack` in `main.py` counts down `attackTimer` and `attackCooldown`. Those belong to the player, so they should count down in `Player.update`, next to the jump timers. Then `main.py` only asks "is the slash out, and what did it hit?" A TA may ask "why does `main.py` manage the player's timers?", and "it shouldn't" is an awkward answer. It's a two-line move.
+
+**Small things:**
+- `Box` and `Dummy` need docstrings. Also, "rectangels" is misspelled in `boxesOverlap`'s docstring.
+- The 2b cleanup is half done. Stray `"""` comment strings remain in `room.draw` (plus the commented-out old loop), `room.tileAt`, `collision.py`, and `player.update`/`startJump`, and `main.py` still has the old test-print block.
+- Commit and push now ("Step 3a: slash and training dummy").
+
+## Step 3b: hits that feel heavy
+
+**Goal:** when a slash lands, the game freezes for a split second, the dummy flashes white, gets knocked away from you, and slides to a stop. After enough hits, it's destroyed.
+
+**Turn `Dummy` into the start of your enemy system.** In `enemies.py`, make an `Enemy` base class that holds everything every enemy will share, with `Dummy` as a small subclass that only sets its size and health. Step 4's enemies will be more subclasses.
+
+**`constants.py`: add**
+- `PLAYER_DAMAGE = 1`, `DUMMY_HEALTH = 5`
+- `FLASH_FRAMES = 6`, `FLASH_COLOR` (near white)
+- `ENEMY_KNOCKBACK_SPEED = 6`, `KNOCKBACK_FRICTION = 0.8`
+- `HIT_STOP_FRAMES = 5`
+
+**`Enemy` base class**
+- Attributes: position, size, `vx`, `vy`, `health`, `flashTimer`
+- `takeHit(damage, fromX)`: lose health, start the flash, and set `vx` to push *away* from `fromX` (the attacker's center x)
+- `update(room)`: count the flash down, multiply `vx` by the friction (snap it to 0 once it's tiny), then **move with `moveAndCollideX` and `moveAndCollideY`, with gravity**. Reusing your collision code means knockback can never push an enemy into a wall.
+- `draw(camera)`: use `FLASH_COLOR` while flashing, the normal color otherwise
+- `isAlive()`: True while health is above 0
+
+**`main.py`**
+- `app.hitStopTimer = 0` in `onAppStart`
+- **Top of `onStep`:** if `hitStopTimer > 0`, count it down and `return` immediately. Nothing moves that step, but `redrawAll` still draws the frozen frame.
+- In `updateAttack`, on a hit: call `enemy.takeHit(PLAYER_DAMAGE, playerCenterX)` (replacing `hitCount`) and set `app.hitStopTimer = HIT_STOP_FRAMES`.
+- Each step: update every enemy, then replace `app.enemies` with a new list containing only the living ones.
+
+**Watch out:**
+- **Never remove items from a list while looping over it.** Python skips the element after each one you remove. Build a new list instead.
+- **The slash timer also freezes during hit-stop.** That's intended, since the slash staying visible during the freeze is part of what makes the hit feel heavy.
+- **Knockback direction:** compare the attacker's center to the *enemy's* center, not their left edges.
+
+**How to test it:**
+1. Hit from the left and the dummy slides right, and vice versa.
+2. Pin the dummy against a wall and hit it. It must not go into the wall.
+3. Each hit has a short, noticeable freeze. Try 3, 5 and 8 frames and keep the one that feels best.
+4. The dummy flashes on every hit and disappears after the 5th.
+5. Jumping and running still work normally between hits.
+
+
+===== PROMPT (Nov 27, 2026 9:08 PM ET) =====
+3c done, worked pretty well from my side
+
+===== RESPONSE (Nov 27, 2026 9:09 PM ET) =====
+I'll check it.
+It works, and I traced it: you can't get hurt again while blinking, the stun blocks steering, jumping and attacking, and respawning resets everything. **Step 3 is done.** I also see you split `applyPhysics` out of `Enemy.update`, which sets up step 4 nicely.
+
+**What your 3c code does:**
+- **`takeDamage`** does nothing while you're invincible. Otherwise it takes a mask, starts the invincibility and stun timers, and launches you up and away from the enemy's center. During the stun, `update` skips the input steps but still moves you with your current speed and gravity, so the knockback plays out on its own.
+- **`respawn`** builds a brand-new room, player and dummy. That's a clean way to guarantee no stale timers or speed survive a death, and it's why respawning can't send you flying.
+- **The camera** smooths a hidden base position and adds a fading random offset on top, clamped so the shake never shows outside the room. The smoothing never sees the shake, so it can't drift.
+
+**Things to tune or fix:**
+- **The shake starts after the freeze.** On the hurt frame `onStep` returns before `follow`, so you get 6 frozen frames first and the shake after. If it feels a beat late, try `HURT_STOP_FRAMES = 3`.
+- **Magic numbers in `ui.py`:** `24`, `26`, `18`, `22` and `'white'`, plus the comment "just some random division". Move them into `constants.py` (`HUD_MARGIN`, `MASK_SPACING`, `MASK_WIDTH`, `MASK_HEIGHT`, `HUD_COLOR`). Graders look for exactly this.
+- **Death is instant and silent.** That's fine for now. In polish, a half-second freeze or a fade before respawning will make it read as an event.
+- **The leftover stray `"""` strings** in `player.update` and `startJump`.
+
+**Git and time log:** your total now matches (570), good. But step 3c isn't committed yet; your last commit is the 3b one. Today's entry also says 3:00–6:00pm, while your files show you worked until about 9pm. Update the end time and duration, commit ("Step 3c: player damage, invincibility, screen shake, respawn"), and push.
+
+I added 11 oral questions for step 3 to your practice doc.
+
+**Next is step 4, enemies**, which the schedule puts on tomorrow (Nov 28). It's three types: the Crawler (patrols and turns at ledges), the Wisp (flies toward you) and the Charger (telegraphs, then dashes), placed by letters in the room layouts. It's a good place to stop for tonight. When you start tomorrow, write the experience goal and I'll give you the 4a spec.

@@ -1,0 +1,103 @@
+Tool: Claude (Anthropic), claude.ai chat "Metroidvania platformer demo"
+Stage: A separate chat asking for a short demo game to study (Nov 22); not used in my code
+Prompts and responses copied word for word from my claude.ai data export
+(Dec 3, 2026). Tool calls and file attachments are not included.
+
+===== PROMPT (Nov 22, 2026 12:39 PM ET) =====
+I'm a beginner Python student. I want a small reference demo of a 2D
+metroidvania-style platformer so I can study how the systems fit together
+before designing my own project. I will NOT copy this code; I'll study it
+and rewrite my own version, so prioritize readability over cleverness.
+
+TECH CONSTRAINTS
+- Python, using CMU Graphics only (from cmu_graphics import *), MVC style:
+  onAppStart, onStep, onKeyPress, onKeyRelease, onKeyHold, redrawAll.
+- One file, about 450-600 lines. No external modules besides random/math.
+- Use small classes (Player, Enemy subclasses, Spike, Lever, Gate, etc.)
+  with named attributes. Never store objects as lists accessed by index.
+- Short functions with docstrings. Clear section headers as comments.
+- Constants (gravity, speeds, tile size, colors) at the top, no magic numbers.
+
+GAME CONTENT (one scene, no boss)
+- A single map larger than the screen (about 3 screens wide, 2 tall),
+  defined as a list of strings where each character is a tile type.
+- A camera that smoothly follows the player; only draw tiles on screen.
+- Player: run, jump with variable height (release early = shorter jump),
+  coyote time, jump buffering, gravity with a max fall speed.
+- Melee attack: a short slash hitbox in front of the player, with knockback
+  on enemies and a brief hit-stop (freeze for a few frames) on hit.
+- Player health (5 masks), invincibility frames + knockback when hurt,
+  respawn at the last checkpoint on death.
+- Traps: spike tiles that damage the player and send them to the last
+  safe ground position.
+- Mobs (2 types): a ground crawler that patrols and turns at walls/ledges,
+  and a flyer that drifts toward the player when nearby.
+- Interactive mechanisms (2 only): a lever that, when hit, opens a gate
+  elsewhere on the map; and a horizontally moving platform that carries
+  the player.
+- One ability pickup (dash) placed so that a gap in the map can only be
+  crossed after collecting it. This is the metroidvania "gate".
+- Small HUD: health masks and a currency counter (enemies drop coins).
+
+VISUAL STYLE
+- Simple shapes only, but deliberate: dark blue-gray background, two
+  parallax background layers, a limited palette of 4-5 colors, a pale
+  player silhouette. Consistent, not cluttered.
+
+CODE ORGANIZATION (in this order, with header comments)
+1. Constants and the map
+2. Tile helpers (tile at a position, is a tile solid)
+3. Player class (movement, abilities, health)
+4. Collision: move on x and resolve, then on y and resolve
+5. Enemy classes
+6. Traps and mechanisms
+7. Camera
+8. Controller (key handlers and onStep)
+9. View (all drawing functions)
+10. runApp
+
+After the code, give me a short list explaining how the collision system
+works and how the camera offset is applied when drawing, in plain English.
+
+===== RESPONSE (Nov 22, 2026 12:56 PM ET) =====
+I'll build the demo as a single Python file, then test it headlessly. I'll check the map layout, the jumps and dash distances, the platform carry, and the lever and gate, so I know the level can actually be finished.
+Map looks right. Now the game file itself.
+Now a headless test harness: a fake `cmu_graphics` module that checks drawing arguments the way the real library does, plus scripted movement tests.
+The rewrite still runs about 940 lines. I'll come back to length once the tests pass. First, update the test script for the renamed attribute:
+I've built the demo in `lantern_depths.py`. Everything you listed is in, and the sections follow your 1–10 order.
+
+**It's about 940 lines, not 450–600.** Fitting every feature into 600 lines would mean dropping features or packing several statements onto each line, and you asked for readability first. If you want it shorter, I can cut the extras you didn't ask for, like the dash after-image, the flyer's flapping wings and the lantern glow, plus some of the spacing.
+
+**How the level plays:**
+1. You start at the top left, where a crawler is patrolling.
+2. Heading right, you hit a 7-tile spike pit. Without dash you can't clear it; a normal jump covers about 5 tiles.
+3. Drop down the shaft of small ledges to the lower floor. A lever sits at the far left; slash it to open the gate.
+4. Ride the moving platform over the spike pit, pass a lantern checkpoint and a flyer, go through the open gate and grab the dash.
+5. Climb back up and cross the pit by jumping, then pressing C. The far side has another lantern and a flyer.
+
+**Testing:** CMU Graphics isn't installed on my side, so I ran the game against a stand-in version of the library. It rejects bad drawing calls the way the real one does (for example, a rectangle with zero width). On that, I checked:
+- Every jump on the route works.
+- The pit can't be crossed without dash. With dash there are hundreds of jump-and-dash timings that work, so it isn't frame-perfect.
+- The platform carries you, the lever opens the gate, and enemies die and drop coins that you can collect.
+- 20,000 steps of random play never crashed or left the player inside a wall.
+
+I haven't run it in the real library yet. If it lags at 60 steps per second, tell me rather than lowering `STEPS_PER_SECOND`, because all the speeds are tuned for 60.
+
+**How the collision system works**
+- Each object has a rectangle (`x`, `y`, `width`, `height`) and a speed (`vx`, `vy`).
+- Every step it moves on one axis at a time: first sideways (`moveAndCollideX`), then up or down (`moveAndCollideY`).
+- After moving sideways, it checks three points on its leading side (top, middle and bottom). If any of them is inside a solid tile, it snaps back to sit flush against that wall.
+- The up-or-down move works the same way, checking three points along its feet or head. Hitting a floor sets `vy` to 0 and returns `'floor'`, which is how the game knows you're on the ground.
+- Doing the axes separately means a wall can only ever stop sideways motion and a floor can only stop downward motion, so you slide along surfaces instead of sticking.
+- Three points per side are enough because every object is smaller than a tile, and no speed is above 12 pixels per step, which is less than a tile. Nothing can skip past a wall in one step.
+- The moving platform is separate. It only catches you if your feet were above its top last step and at or below it now, so you can jump up through it. While you stand on it, you get moved by however far it moved that step.
+- Spikes, coins, the slash and enemy contact don't push anything. They just test whether two rectangles overlap (`boxesOverlap`).
+
+**How the camera offset is applied when drawing**
+- Every object's position is stored in world pixels, so the whole map is one big coordinate space of 1920×768.
+- The camera is just one point: the world position of the screen's top-left corner.
+- Each step the camera moves 12% of the way toward a spot that centers the player. Big gaps close quickly and small ones slowly, which is what makes it feel smooth. It's also clamped so it never shows past the map edges.
+- To draw anything, subtract the camera from its world position: screen x = world x − camera x, and the same for y. That's all `screenX` and `screenY` do.
+- The model never knows about the camera. Only the drawing code uses it.
+- For tiles, the camera position divided by the tile size gives the first visible column and row. The loop only covers the roughly 21×13 tiles that fit on screen, not the whole map.
+- The two background layers use only a fraction of the camera's position (20% and 50%). They slide more slowly than the world, so they look farther away.
