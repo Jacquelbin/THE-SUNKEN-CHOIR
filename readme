@@ -15,7 +15,7 @@ Open a terminal in the project folder and run:
 
     python3 main.py
 
-Keep the images folder and note_tick_wave next to main.py so the game
+Keep the images folder, grotto_theme.wav, note_tick_wave next to main.py so the game
 can find its sprites and pickup sound. Press Enter on the title screen
 to begin your game play.
 
