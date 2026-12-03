@@ -4,7 +4,7 @@ from player import Player
 from camera import Camera
 from room_data import ROOMS, DOOR_LINKS, START_COL, START_ROW
 from constants import (
-    SCREEN_WIDTH, SCREEN_HEIGHT, BACKGROUND_COLOR,
+    SCREEN_WIDTH, SCREEN_HEIGHT, BACKGROUND_COLOR, MESSAGE_COLOR,
     JUMP_KEYS, TILE, COYOTE_FRAMES,
     ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT, BOSS_PROJECTILE_DAMAGE,
     PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS, BOSS_DEFEAT_STOP,
@@ -16,7 +16,7 @@ from constants import (
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
-from ui import drawHud, drawBossBar, drawDialogue, drawShop
+from ui import drawHud, drawBossBar, drawDialogue, drawShop, drawControls
 from boss import Boss
 from currency import Note
 from dialogue import Dialogue
@@ -27,14 +27,23 @@ from shop import Shop
 def onAppStart(app):
     ENEMY_TYPES['b'] = Boss
     app.title = 'THE SUNKEN CHOIR'
+    app.noteSound = Sound('note_tick.wav')
     app.stepsPerSecond = 60
+    startNewGame(app)
+
+
+def startNewGame(app):
+    """Start a fresh run at the grotto lantern."""
     app.worldState = set()
     app.abilities = set()
     app.notes = 0
     app.upgrades = set()
     app.oil = 0
-    app.noteSound = Sound('note_tick.wav')
     app.stepCount = 0
+    app.playSteps = 0
+    app.demoMode = False
+    app.invincible = False
+    app.showHitboxes = False
     app.message = ''
     app.messageTimer = 0
     app.dialogue = None
@@ -73,7 +82,12 @@ def respawn(app):
     app.hitStopTimer = 0
     app.camera.snapTo(app.player, app.room)
 
-def redrawAll(app):
+def drawHitbox(box, camera):
+    """Draw a world-space hitbox as an outline on the screen."""
+    drawRect(box.x - camera.x, box.y - camera.y,
+            box.width, box.height, fill = None, border = 'lime')
+
+def game_redrawAll(app):
     drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
     app.room.draw(app.camera)
     merchant = app.room.merchant
@@ -98,12 +112,23 @@ def redrawAll(app):
 
     app.player.draw(app.camera, app.stepCount)
 
+    if app.showHitboxes:
+        drawHitBox(app.player, app.camera)
+
+        for enemy in app.enemies:
+            drawHitbox(enemy, app.camera)
+        
+        if app.player.currentSlash is not None:
+            drawHitBox(app.player.currentSlash, app.camera)
+
     if (app.dialogue is None and app.shop is None 
         and merchant is not None and merchant.isNear(app.player)):
         merchant.drawPrompt(app.camera)
 
     drawHud(app)
-
+    if app.demoMode:
+        drawLabel('DEMO', app.width - 16, 20,
+                align = 'right', size = 14, bold = True, fill = MESSAGE_COLOR)
     if app.boss is not None and app.boss.health > 0:
         drawBossBar(app.boss)
 
@@ -175,7 +200,9 @@ def updateNotes(app):
         app.notes += collected
         app.noteSound.play(restart=True)
 
-def onStep(app):
+def game_onStep(app):
+    app.playSteps += 1
+
     if app.dialogue is not None:
         app.dialogue.update()
         return
@@ -251,10 +278,10 @@ def updateBossEvents(app):
         app.arenaLocked = False
         app.enemies.remove(boss)
         app.boss = None
-        showMessage(app, 'Victory! The Choirmaster has fallen.')
+        setActiveScreen('victory')
 
 
-def onKeyHold(app, keys):
+def game_onKeyHold(app, keys):
     if app.dialogue or app.shop is not None:
         return
     leftHeld = 'left' in keys or 'a' in keys
@@ -268,7 +295,7 @@ def onKeyHold(app, keys):
         app.player.inputDirection = 0
 
 
-def onKeyRelease(app, key):
+def game_onKeyRelease(app, key):
     if app.dialogue or app.shop is not None:
         return
     if key in ('left', 'right', 'a', 'd'):
@@ -287,12 +314,55 @@ def useOil(app):
     player.masks = min(player.masks + OIL_HEAL, maxMasks)
     app.oil -= 1
 
-def onKeyPress(app, key):
+def handleDemoKey(app, key):
+    """Handle a demo shortcut and report whether it used the key."""
+    if key == UNLOCK_ALL_KEY:
+        app.abilities.add('dash')
+        app.abilities.add('doubleJump')
+    elif key == '2':
+        app.notes += 500
+    
+    elif key == '3':
+        # make the switch to its inverse status
+        # basically replacing if app.state: app.state = False
+        # else: app.state = True
+        app.invincible = not app.invincible 
+        if app.invincible:
+            showMessage(app, 'Invincibility on')
+        else:
+            showMessage(app, 'Invincibility off')
+    elif key == '4':
+        if app.room.name != 'choirHall':
+            enterRoom(app, 'choirHall', 'C')
+    elif key == '5':
+        if app.room.name != 'choirHall' and 'boss-defeated' not in app.worldState:
+            enterRoom(app, 'choirHall', 'C')
+
+        boss = app.boss
+        if boss is not None and boss.phase == 1 and boss.health > 0:
+            if not app.arenaLocked:
+                lockArena(app)
+            boss.health = boss.maxHealth // 2
+            boss.startPhaseTwo()
+    elif key == '6':
+        enterRoom(app, 'steps', 'H')
+    elif key == '7':
+        app.showHitboxes = not app.showHitboxes
+    elif key == 'r':
+        respawn(app)
+    else:
+        return False
+    
+    return True
+
+
+def game_onKeyPress(app, key):
     if app.dialogue is not None:
         if key in TALK_KEYS and app.dialogue.advance():
             app.dialogue = None
             app.shop = Shop()
         return
+
     if app.shop is not None:
         if key in ('up', 'w'):
             app.shop.move(-1)
@@ -303,6 +373,11 @@ def onKeyPress(app, key):
         elif key == 'escape':
             app.shop = None
         return
+    
+    if key in ('p', 'escape'):
+        app.player.inputDirection = 0
+        setActiveScreen('pause')
+        return
 
     merchant = app.room.merchant
     if key in TALK_KEYS and merchant is not None and merchant.isNear(app.player):
@@ -310,27 +385,30 @@ def onKeyPress(app, key):
             lines = MERCHANT_GREETING
         else:
             lines = MERCHANT_INTRO
-            app.worldState.add('met-merchant')
-
+        
         app.dialogue = Dialogue(lines)
         app.player.inputDirection = 0
+        # Remember the first meeting so later visits use the short greeting.
+        app.worldState.add('met-merchant')
         return
 
-    if key in ('4', '5'):
-        if app.room.name != 'choirHall' and (key == '4' or 'boss-defeated' not in app.worldState):
-            enterRoom(app, 'choirHall', 'C')
-        if key == '5' and app.boss and app.boss.phase == 1 and app.boss.health > 0:
-            if not app.arenaLocked:
-                lockArena(app)
-            app.boss.health = app.boss.maxHealth // 2
-            app.boss.startPhaseTwo()
-    elif key == '6':
-        enterRoom(app, 'steps', 'H')
-    elif key == USE_OIL_KEY:
+    if key == '0':
+        app.demoMode = not app.demoMode
+        if app.demoMode:
+            showMessage(app, 'Demo mode on')
+        else:
+            app.invincible = False
+            app.showHitboxes = False
+            showMessage(app, 'Demo mode off')
+        return
+    
+    if app.demoMode and handleDemoKey(app, key):
+        # say pressing J attack, a normal control
+        # returns False here, and hence pass on to the normal onKeyPress
+        return
+    
+    if key == USE_OIL_KEY:
         useOil(app)
-    elif key == UNLOCK_ALL_KEY:
-        app.abilities.add('dash')
-        app.abilities.add('doubleJump')
     elif key in JUMP_KEYS:
         app.player.pressJump()
     elif key in ATTACK_KEYS:
@@ -410,8 +488,9 @@ def checkLanterns(app):
 
 
 def checkSpikes(app):
-    if not app.room.overlapsSpike(app.player):
+    if app.invincible or not app.room.overlapsSpike(app.player):
         return False
+
     app.player.hitBySpike()
     app.camera.snapTo(app.player, app.room)
     app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
@@ -430,6 +509,8 @@ def updateSafeGround(app):
 
 def checkContact(app):
     """Apply contact damage from the first living enemy that hurts the player."""
+    if app.invincible:
+        return
     player = app.player
 
     if app.room.overlapsSpike(player):
@@ -457,7 +538,65 @@ def checkContact(app):
             app.hitStopTimer = HURT_STOP_FRAMES
             return
 
+def title_redrawAll(app):
+    centerX = app.width / 2
+    drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
 
-runApp(width = SCREEN_WIDTH, height = SCREEN_HEIGHT)
+    drawLabel('The Sunken Choir', centerX, 150,
+        size=52, bold=True, fill=MESSAGE_COLOR)
+    
+    if (app.stepCount // 30) % 2 == 0:
+        drawLabel('Press Enter to begin', centerX, 235,
+                  size=22, fill=MESSAGE_COLOR)
+    
+    drawControls(centerX, 330)
 
+def title_onStep(app):
+    app.stepCount += 1
+
+def title_onKeyPress(app, key):
+    if key == 'enter':
+        setActiveScreen('game')
+
+def pause_redrawAll(app):
+    game_redrawAll(app)
+    drawRect(0, 0, app.width, app.height, fill='black', opacity=75)
+
+    centerX = app.width / 2
+    drawLabel('Paused', centerX, 145,
+              size=44, bold=True, fill=MESSAGE_COLOR)
+    drawLabel('Press P or Esc to resume', centerX, 215,
+              size=20, fill=MESSAGE_COLOR)
+    drawControls(centerX, 295)
+
+
+def pause_onKeyPress(app, key):
+    if key in ('p', 'escape'):
+        setActiveScreen('game')
+
+def victory_redrawAll(app):
+    """Show the player's notes and play time after the boss falls."""
+    centerX = app.width / 2
+    drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
+
+    totalSeconds = app.playSteps // app.stepsPerSecond
+    minutes = totalSeconds // 60
+    seconds = totalSeconds % 60
+
+    drawLabel('The choir falls silent.', centerX, 155,
+              size=44, bold=True, fill=MESSAGE_COLOR)
+    drawLabel(f'Notes: {app.notes}', centerX, 245,
+              size=22, fill=MESSAGE_COLOR)
+    drawLabel(f'Time: {minutes}:{seconds:02d}', centerX, 285,
+              size=22, fill=MESSAGE_COLOR)
+    drawLabel('Press Enter to return to title', centerX, 395,
+              size=18, fill=MESSAGE_COLOR)
+
+
+def victory_onKeyPress(app, key):
+    if key == 'enter':
+        startNewGame(app)
+        setActiveScreen('title')
+
+runAppWithScreens(initialScreen='title', width=SCREEN_WIDTH, height=SCREEN_HEIGHT)
 

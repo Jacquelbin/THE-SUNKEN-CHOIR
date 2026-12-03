@@ -100,7 +100,7 @@ def drawShop(app):
             drawImage(item.icon, iconX, panelTop + 222,
                       align='left', width=24, height=24)
             iconX += 32
-            
+
     for i in range(len(SHOP_ITEMS)):
         item = SHOP_ITEMS[i]
         rowY = panelTop + 76 + i * rowHeight
@@ -132,3 +132,16 @@ def drawShop(app):
     
     drawLabel('↑ / ↓: select     Enter: buy     Esc: leave',
             centerX, panelTop + 338, size=14, fill=MESSAGE_COLOR)
+    
+def drawControls(centerX, topY):
+    """Draw the controls shared by the title and pause screens."""
+    lines = [
+        'Move: A / D or Left / Right',
+        'Jump: Space / W / Up     Attack: J / X',
+        'Dash: K / C (once learned)',
+        'Talk: S / Down     Use oil: Q',
+        'Pause: P / Esc',
+    ]
+
+    for i in range(len(lines)):
+        drawLabel(lines[i], centerX, topY + i * 24, size = 16, fill = MESSAGE_COLOR)
