@@ -7,12 +7,14 @@ class Dialogue:
         self.shown = 0
 
     def visibleText(self):
+        """Return the revealed portion of the current line."""
         return self.lines[self.index][:self.shown]
 
     def isLineDone(self):
         return self.shown == len(self.lines[self.index])
 
     def update(self):
+        """Reveal the next characters of the current line."""
         lineLength = len(self.lines[self.index])
         self.shown = min(self.shown + TYPE_SPEED, lineLength)
 

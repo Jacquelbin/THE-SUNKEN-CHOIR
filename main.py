@@ -6,14 +6,14 @@ from room_data import ROOMS, DOOR_LINKS, START_COL, START_ROW
 from constants import (
     SCREEN_WIDTH, SCREEN_HEIGHT, BACKGROUND_COLOR, MESSAGE_COLOR,
     JUMP_KEYS, TILE, COYOTE_FRAMES,
-    ATTACK_KEYS, MAX_MASKS, PLAYER_WIDTH, PLAYER_HEIGHT, BOSS_PROJECTILE_DAMAGE,
-    PLAYER_DAMAGE, HIT_STOP_FRAMES, WALL_HITS, BOSS_DEFEAT_STOP,
+    ATTACK_KEYS, PLAYER_WIDTH, PLAYER_HEIGHT, BOSS_PROJECTILE_DAMAGE,
+    HIT_STOP_FRAMES, WALL_HITS, BOSS_DEFEAT_STOP,
     SHAKE_FRAMES, SHAKE_STRENGTH, HURT_STOP_FRAMES,
     DASH_KEYS, UNLOCK_ALL_KEY, RUN_SPEED, AIR_JUMPS,
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
     WALL_CACHE_NOTES, MERCHANT_INTRO, MERCHANT_GREETING,
     TALK_KEYS, ECHO_SCALE, OIL_HEAL, USE_OIL_KEY,
-    FAR_IMAGE, NEAR_IMAGE, BACKGROUND_WIDTH, FAR_FACTOR, NEAR_FACTOR,
+    OVERLAY_COLOR, HITBOX_COLOR,
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
@@ -86,9 +86,10 @@ def respawn(app):
 def drawHitbox(box, camera):
     """Draw a world-space hitbox as an outline on the screen."""
     drawRect(box.x - camera.x, box.y - camera.y,
-            box.width, box.height, fill = None, border = 'lime')
+            box.width, box.height, fill = None, border = HITBOX_COLOR)
 
 def game_redrawAll(app):
+    """Draw the room and its occupants before the HUD and any open menus."""
     drawRect(0, 0, app.width, app.height, fill=BACKGROUND_COLOR)
     drawBackground(app.camera)
     app.room.draw(app.camera)
@@ -204,6 +205,7 @@ def updateNotes(app):
         app.noteSound.play(restart=True)
 
 def game_onStep(app):
+    """Advance the world one step, respecting dialogue, shop and hit-stop pauses."""
     app.playSteps += 1
 
     if app.dialogue is not None:
@@ -263,12 +265,14 @@ def game_onStep(app):
         app.camera.follow(app.player, app.room)
 
 def lockArena(app):
+    """Seal the arena entrance when the boss fight begins."""
     app.room.setDoorLocked('C', True)
     app.arenaLocked = True
     showMessage(app, 'The Choirmaster rises')
 
 
 def updateBossEvents(app):
+    """Shake the camera on a roar and open the victory screen after defeat."""
     boss = app.boss
     if boss is None:
         return
@@ -360,6 +364,7 @@ def handleDemoKey(app, key):
 
 
 def game_onKeyPress(app, key):
+    """Route each key to the current interaction or gameplay action."""
     if app.dialogue is not None:
         if key in TALK_KEYS and app.dialogue.advance():
             app.dialogue = None
@@ -563,7 +568,7 @@ def title_onKeyPress(app, key):
 
 def pause_redrawAll(app):
     game_redrawAll(app)
-    drawRect(0, 0, app.width, app.height, fill='black', opacity=75)
+    drawRect(0, 0, app.width, app.height, fill=OVERLAY_COLOR, opacity=75)
 
     centerX = app.width / 2
     drawLabel('Paused', centerX, 145,

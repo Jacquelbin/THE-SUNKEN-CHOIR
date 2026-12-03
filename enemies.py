@@ -13,8 +13,7 @@ from constants import (
     CHARGER_PATROL_SPEED, CHARGER_CHARGE_SPEED,
     CHARGER_SIGHT_RANGE, CHARGER_SIGHT_HEIGHT,
     WINDUP_FRAMES, CHARGE_FRAMES, RECOVER_FRAMES,
-    ANIMATION_TICKS, 
-
+    ANIMATION_TICKS, TEXT_COLOR,
 )
 from math import hypot
 from sprites import SPRITES, pickFrame
@@ -119,7 +118,7 @@ class Enemy:
             path = pickFrame(frames, stepCount, ticks)
             drawImage(path, centerX, bottom, align = 'bottom')
 
-        drawLabel(str(self.health), centerX, y - 10, fill = 'white')                    
+        drawLabel(str(self.health), centerX, y - 10, fill = TEXT_COLOR)
 
     def isAlive(self):
         return self.health > 0
@@ -149,7 +148,7 @@ class Crawler(Enemy):
 
     noteValue = 2
 
-    """Patrol a floor or platform and turn before walking off its edge."""
+    # Turn at walls and platform edges while patrolling.
 
     def __init__(self, x, y):
         super().__init__(x, y, CRAWLER_WIDTH, CRAWLER_HEIGHT,
@@ -160,7 +159,7 @@ class Crawler(Enemy):
     
 
     def update(self, room, player):
-        """Slide during knockback, then resume partolling."""
+        """Slide during knockback, then resume patrolling."""
         if self.knockbackTimer > 0:
             if self.vx != 0:
                 slideDirection = 1 if self.vx > 0 else -1
@@ -184,7 +183,7 @@ class Wisp(Enemy):
 
     noteValue = 2
 
-    """Hover in place and accelerate toward a nearby player."""
+    # Hover until the player comes within sight range.
 
     def __init__(self, x, y):
         super().__init__(x, y, WISP_SIZE, WISP_SIZE,
@@ -193,6 +192,7 @@ class Wisp(Enemy):
         self.spriteName = 'wisp'
     
     def update(self, room, player):
+        """Chase the player in range or slow to a hover after losing sight."""
         self.flashTimer = max(0, self.flashTimer - 1)
 
         dx = (player.x + player.width / 2) - (self.x + self.width / 2)
@@ -225,7 +225,7 @@ class Charger(Enemy):
 
     noteValue = 4
     
-    """Patrol, warn the player, charge, then pause to recover."""
+    # Patrol, wind up, charge, then recover.
 
     def __init__(self, x, y):
         super().__init__(x, y, CHARGER_WIDTH, CHARGER_HEIGHT,
@@ -337,8 +337,7 @@ ENEMY_TYPES = {
 def makeEnemy(char, col, row):
     """Create an enemy at its spawn tile."""
     enemyClass = ENEMY_TYPES[char]
-    """Basically the same as enemyClass = Crawler."""
-    """Since we're searching for which type of enemy being spawned."""
+    # The marker selects the enemy class, such as Crawler.
     enemy = enemyClass(0, 0)
 
     enemy.x = col * TILE + (TILE - enemy.width) / 2

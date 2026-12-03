@@ -1,7 +1,7 @@
 from cmu_graphics import drawImage, drawOval
 from collision import Box, moveAndCollideX, moveAndCollideY
 from constants import (
-    PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_COLOR,
+    PLAYER_WIDTH, PLAYER_HEIGHT,
     GRAVITY, MAX_FALL_SPEED,
     RUN_SPEED, STOP_FRICTION, STOP_THRESHOLD,
     JUMP_SPEED, JUMP_CUT, COYOTE_FRAMES, JUMP_BUFFER_FRAMES,
@@ -9,7 +9,7 @@ from constants import (
     SPIKE_DAMAGE, MAX_MASKS, INVINCIBLE_FRAMES, BLINK_FRAMES,
     HURT_KNOCKBACK_X, HURT_KNOCKBACK_Y, HURT_STUN_FRAMES,
     DASH_SPEED, DASH_FRAMES, AIR_JUMPS, DASH_COOLDOWN,
-    ANIMATION_TICKS, PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_COLOR, PLAYER_DAMAGE,
+    ANIMATION_TICKS, PLAYER_DAMAGE,
     QUICK_WRIST_SCALE, LONG_NAIL_SCALE,
 )
 from math import ceil
@@ -228,9 +228,9 @@ class Player:
     
     def startJump(self):
         self.vy = -JUMP_SPEED
+        # A released jump key makes a buffered jump a short hop.
         if not self.jumpHeld:
             self.vy *= JUMP_CUT
-        """This is where you get that 'texture' from small jump's"""
 
         self.onGround = False
         self.coyoteTimer = 0

@@ -3,6 +3,7 @@ from cmu_graphics import drawImage, drawOval
 from collision import Box, boxesOverlap
 from enemies import Enemy
 from constants import (
+    NOTE_SHADOW_COLOR,
     BOSS_WIDTH, BOSS_HEIGHT, BOSS_HEALTH, BOSS_CONTACT_DAMAGE,
     BOSS_IDLE_FRAMES, BOSS_WINDUP_FRAMES, BOSS_ATTACK_FRAMES,
     BOSS_RECOVER_FRAMES, BOSS_ATTACKS, FLASH_FRAMES, ANIMATION_TICKS,
@@ -80,6 +81,7 @@ class Boss(Enemy):
             self.noteTargets.append((first + i * BOSS_NOTE_SPACING, floor))
 
     def startAttack(self, player):
+        """Launch the attack chosen during windup."""
         self.enterState('attack', BOSS_ATTACK_FRAMES)
         if self.attack == 'slam':
             playerCenter = player.x + player.width / 2
@@ -108,6 +110,7 @@ class Boss(Enemy):
                 f'images/boss/shockwave_{side}.png'))
 
     def update(self, room, player):
+        """Advance attack timers and projectiles, then resolve movement."""
         self.flashTimer = max(0, self.flashTimer - 1)
         self.projectiles = [shot for shot in self.projectiles if shot.update(room)]
         self.stateTimer -= 1
@@ -207,7 +210,7 @@ class Boss(Enemy):
     def draw(self, camera, stepCount):
         for x, floor in self.noteTargets:
             drawOval(x - camera.x, floor - camera.y - 2, 28, 5,
-                     fill='salmon', opacity=70)
+                     fill=NOTE_SHADOW_COLOR, opacity=70)
         for shot in self.projectiles:
             shot.draw(camera)
         pose = self.poseName(stepCount)

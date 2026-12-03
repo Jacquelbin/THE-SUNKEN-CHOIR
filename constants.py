@@ -8,6 +8,13 @@ TILE = 32
 
 BACKGROUND_COLOR = rgb(20, 24, 36)
 ROCK_COLOR = rgb(60, 70, 95)
+TEXT_COLOR = 'white'
+OVERLAY_COLOR = 'black'
+ACCENT_COLOR = 'gold'
+BOSS_BAR_COLOR = 'crimson'
+BOSS_BAR_TRACK_COLOR = 'dimGray'
+NOTE_SHADOW_COLOR = 'salmon'
+HITBOX_COLOR = 'lime'
 
 SOLID = '#'
 AIR = '.'

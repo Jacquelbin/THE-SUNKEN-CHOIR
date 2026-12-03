@@ -1,5 +1,5 @@
 from cmu_graphics import drawImage, drawCircle
-from constants import TILE, GLOW_IMAGE, LANTERN_POST_COLOR, LEVER_COLOR, GATE_COLOR
+from constants import TILE, GLOW_IMAGE
 from math import sin
 from constants import PICKUP_SIZE, PICKUP_COLOR, PICKUP_BOB
 

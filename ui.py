@@ -1,10 +1,11 @@
 from items import SHOP_ITEMS
 from cmu_graphics import drawImage, drawRect, drawLabel
 from constants import (
-    MAX_MASKS, MESSAGE_COLOR, MESSAGE_FADE_FRAMES, SCREEN_WIDTH,
+    MESSAGE_COLOR, MESSAGE_FADE_FRAMES, SCREEN_WIDTH,
     MASK_FULL_IMAGE, MASK_EMPTY_IMAGE, NOTE_IMAGE, NOTE_SIZE,
     HUD_LEFT, HUD_TOP, HUD_MASK_SPACING, HUD_NOTES_Y,
     PORTRAIT_IMAGE, PORTRAIT_SIZE,
+    TEXT_COLOR, OVERLAY_COLOR, ACCENT_COLOR, BOSS_BAR_COLOR, BOSS_BAR_TRACK_COLOR,
     SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT, BACKGROUND_COLOR,
     FAR_IMAGE, NEAR_IMAGE, BACKGROUND_WIDTH, FAR_FACTOR, NEAR_FACTOR,
 )
@@ -36,7 +37,7 @@ def drawHud(app):
         x = app.width / 2
         y = app.height - 48
 
-        drawRect(x, y, 520, 40, align = 'center', fill = 'black',
+        drawRect(x, y, 520, 40, align = 'center', fill = OVERLAY_COLOR,
                 opacity = opacity * 0.7)
         drawLabel(app.message, x, y, size = 18, fill = MESSAGE_COLOR,
                 opacity = opacity)
@@ -47,12 +48,12 @@ def drawBossBar(boss):
     left = (SCREEN_WIDTH - width) / 2
 
     drawLabel('THE CHOIRMASTER', SCREEN_WIDTH / 2, 22,
-              fill='white', size=16)
-    drawRect(left, 38, width, 10, fill='dimGray')
+              fill=TEXT_COLOR, size=16)
+    drawRect(left, 38, width, 10, fill=BOSS_BAR_TRACK_COLOR)
 
     if boss.health > 0:
         remainingWidth = width * boss.health / boss.maxHealth
-        drawRect(left, 38, remainingWidth, 10, fill='crimson')
+        drawRect(left, 38, remainingWidth, 10, fill=BOSS_BAR_COLOR)
 
 def drawDialogue(app):
     dialogue = app.dialogue
@@ -61,27 +62,27 @@ def drawDialogue(app):
     width = app.width - 2 * left
     height = 108
 
-    drawRect(left, top, width, height, fill='black', opacity=90,
+    drawRect(left, top, width, height, fill=OVERLAY_COLOR, opacity=90,
              border=MESSAGE_COLOR)
     drawImage(PORTRAIT_IMAGE, left + 20, top + 22,
               width=PORTRAIT_SIZE, height=PORTRAIT_SIZE)
 
     textX = left + 20 + PORTRAIT_SIZE + 20
     drawLabel('The Keeper', textX, top + 28,
-              align='left', size=17, bold=True, fill='gold')
+              align='left', size=17, bold=True, fill=ACCENT_COLOR)
     drawLabel(dialogue.visibleText(), textX, top + 62,
               align='left', size=18, fill=MESSAGE_COLOR)
 
     if dialogue.isLineDone():
         drawLabel('▼', left + width - 24, top + height - 18,
-                  size=15, fill='gold')
+                  size=15, fill=ACCENT_COLOR)
 
 def drawShop(app):
     """Draw the shop over the paused room."""
     centerX = app.width / 2
     centerY = app.height / 2
 
-    drawRect(0, 0, app.width, app.height, fill = 'black', opacity = 60)
+    drawRect(0, 0, app.width, app.height, fill = OVERLAY_COLOR, opacity = 60)
     drawRect(centerX, centerY, SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT,
              align='center', fill=BACKGROUND_COLOR, border=MESSAGE_COLOR)
 

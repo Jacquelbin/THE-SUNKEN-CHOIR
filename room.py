@@ -34,7 +34,7 @@ class Room:
         self.spikes = []
         self.doors = {}
         self.enemySpawns = []
-        """Why list? cuz grotto has two c's, door uses dict since you only want one A."""
+        # A room can have several spawns with the same enemy marker.
 
         for row in range(self.rows):
             for col in range(self.cols):
@@ -74,7 +74,7 @@ class Room:
         firstRow = max(0, int(camera.y // TILE))
         
 
-        """range() stops before these indices"""
+        # The end row and column are exclusive.
         endCol = min(self.cols, ceil((camera.x + SCREEN_WIDTH) / TILE))
         endRow = min(self.rows, ceil((camera.y + SCREEN_HEIGHT) / TILE))
 
@@ -152,7 +152,7 @@ class Room:
 
     def tileAt(self, col, row):
         """Return the tile character, treating out-of-bounds tiles as solid."""
-        """boundary lines anyways"""
+        # Treat positions outside the room as solid walls.
         if col < 0 or col >= self.cols or row < 0 or row >= self.rows:
             return SOLID
         return self.tiles[row][col]

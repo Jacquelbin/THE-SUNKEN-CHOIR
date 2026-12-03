@@ -5,7 +5,7 @@ def moveAndCollideY(body, room, dy):
     """changing body.y changing player's position"""
     body.y += dy
 
-    """check player actually is at the left and right most pixels"""
+    # Check the leftmost and rightmost pixels inside the body.
     left = body.x
     right = ceil(body.x + body.width) - 1
 
@@ -20,7 +20,7 @@ def moveAndCollideY(body, room, dy):
     elif dy < 0:
         head = body.y
         if room.isSolidAt(left, head) or room.isSolidAt(right, head):
-            """On a ceiling hit, align the player's head with the bottom edge of the tile."""
+            # Align the head with the bottom of the ceiling tile.
             tileBottom = (head // TILE + 1) * TILE
             body.y = tileBottom
             body.vy = 0
@@ -31,7 +31,7 @@ def moveAndCollideY(body, room, dy):
 def moveAndCollideX(body, room, dx):
     body.x += dx
 
-    """Check the top and bottom pixels inside the player's height."""
+    # Use the last pixel inside the body so the floor does not count as a wall.
     top = body.y
     bottom = ceil(body.y + body.height) - 1
 
