@@ -90,7 +90,7 @@ def drawShop(app):
     panelLeft = centerX - SHOP_PANEL_WIDTH / 2
     rowLeft = centerX
     rowWidth = SHOP_PANEL_WIDTH / 2 - 24
-    rowHeight = 36
+    rowHeight = 30     # 32 for six items; 30 fits seven (Claude)
 
     drawLabel("The Keeper's Shop", centerX, panelTop + 30,
               size=26, bold=True, fill=MESSAGE_COLOR)

@@ -86,3 +86,28 @@ appears. Press Down to talk and continue through the dialogue. When
 the shop opens, select an item and press Enter to buy it.
 
 Asset and sound credits are in the citations file.
+
+###############################################
+Post-submission update (Dec 6, 2026)
+###############################################
+
+Added after grading by Claude (Anthropic), at my request, in this
+separate copy of the project. The graded 15-112 submission is unchanged.
+
+Game feel
+  - Sound effects for slashing, hits, jumps, landing, dashing, getting
+    hurt, enemy deaths, lanterns, pickups, buying, darts and parries
+    (generated from scratch: ai_prompts/sfx_generator_by_claude.py)
+  - Particles: landing dust, a dash trail, hit sparks, enemy death bursts,
+    lantern and pickup sparkles, rock debris from the breakable wall
+  - A short fade when changing rooms or respawning, and a white flash on
+    the boss's final hit
+
+New content
+  - Dart launchers: two in the Hall's ceiling, one in the Shaft's wall.
+    Slash a dart out of the air to cut it.
+  - Crumbling platforms: two of the Steps' stairs shake, fall, and come
+    back a few seconds later
+  - The Hanger: a living bell on the ceiling that drops when you pass
+    below it, then walks (Hall corridor, Alcove)
+  - A new shop item, the Swift Feather (25 notes): dash in half the time

@@ -11,6 +11,7 @@ from constants import (
     DASH_SPEED, DASH_FRAMES, AIR_JUMPS, DASH_COOLDOWN,
     ANIMATION_TICKS, PLAYER_DAMAGE,
     QUICK_WRIST_SCALE, LONG_NAIL_SCALE,
+    LAND_DUST_SPEED, SWIFT_FEATHER_SCALE,
 )
 from math import ceil
 from sprites import SPRITES, pickFrame
@@ -51,6 +52,10 @@ class Player:
         self.masks = self.maxMasks()
         self.invincibleTimer = 0
         self.hurtTimer = 0
+
+        # Things that happened this step, for sounds and particles in main.py
+        # (added after submission by Claude).
+        self.events = []
     
     def damage(self):
         """Return the damage dealt by one slash."""
@@ -69,6 +74,12 @@ class Player:
         if 'longNail' in self.upgrades:
             return SLASH_WIDTH * LONG_NAIL_SCALE
         return SLASH_WIDTH
+
+    def dashCooldownFrames(self):
+        """Return the steps between dashes (shorter with the Swift Feather)."""
+        if 'swiftFeather' in self.upgrades:
+            return int(DASH_COOLDOWN * SWIFT_FEATHER_SCALE)
+        return DASH_COOLDOWN
 
     def maxMasks(self):
         """Return the player's current maximum number of masks."""
@@ -155,6 +166,7 @@ class Player:
                 and self.airJumpsLeft > 0):
                 self.startJump()
                 self.airJumpsLeft -= 1
+                self.events.append('airJump')
             
             if self.inputDirection != 0:
                 self.vx = self.inputDirection * RUN_SPEED
@@ -168,8 +180,11 @@ class Player:
         moveAndCollideX(self, room, self.vx)
 
         self.vy = min(self.vy + GRAVITY, MAX_FALL_SPEED)
+        fallSpeed = self.vy
         hit = moveAndCollideY(self, room, self.vy)
         self.onGround = (hit == 'floor')
+        if self.onGround and not wasOnGround and fallSpeed > LAND_DUST_SPEED:
+            self.events.append('land')
 
         if self.onGround:
             self.canDash = True
@@ -191,8 +206,9 @@ class Player:
             return
         
         self.dashTimer = DASH_FRAMES
-        self.dashCooldown = DASH_COOLDOWN
+        self.dashCooldown = self.dashCooldownFrames()
         self.canDash = False
+        self.events.append('dash')
 
     def updateDash(self, room):
         """Move horizontally for one dash step."""
@@ -227,6 +243,7 @@ class Player:
             self.vy *= JUMP_CUT
     
     def startJump(self):
+        self.events.append('jump')
         self.vy = -JUMP_SPEED
         # A released jump key makes a buffered jump a short hop.
         if not self.jumpHeld:
@@ -246,6 +263,7 @@ class Player:
         self.attackTimer = ATTACK_FRAMES
         self.attackCooldown = self.cooldownFrames()
         self.alreadyHit.clear()
+        self.events.append('slash')
     
     def slashBox(self):
         """Return the slash rectangle in world coordinates."""

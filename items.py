@@ -15,6 +15,8 @@ SHOP_ITEMS = [
          'images/items/echo_charm.png', 'upgrade'),
     Item('quickWrist', 'Quick Wrist', 25, 'Swing again sooner.',
          'images/items/quick_wrist.png', 'upgrade'),
+    Item('swiftFeather', 'Swift Feather', 25, 'Dash again in half the time.',
+         'images/items/swift_feather.png', 'upgrade'),
     Item('longNail', 'Long Nail', 30, 'Extend the reach of your slash.',
          'images/items/long_nail.png', 'upgrade'),
     Item('maskShard', 'Mask Shard', 35, 'Gain one extra mask of health.',

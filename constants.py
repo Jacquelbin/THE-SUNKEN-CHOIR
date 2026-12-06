@@ -262,3 +262,60 @@ GLOW_IMAGE = 'images/background/glow.png'
 DUMMY_FRAME_COUNTS = {'idle': 1}
 
 MUSIC_FILE = 'sounds/grotto_theme.wav'
+
+# ---------------------------------------------------------------------------
+# Added after submission by Claude (Anthropic), Dec 6, 2026: game feel and
+# new content. Everything above this line is the submitted version.
+# ---------------------------------------------------------------------------
+
+SFX_NAMES = ('slash', 'hit', 'jump', 'land', 'dash', 'hurt', 'enemy_die',
+             'lantern', 'buy', 'pickup', 'dart', 'parry', 'crumble')
+SFX_FOLDER = 'sounds/sfx'
+
+MAX_PARTICLES = 160
+DUST_COLOR = rgb(150, 150, 165)
+SPARK_COLOR = rgb(255, 240, 200)
+HURT_COLOR = rgb(235, 95, 110)
+GOLD_COLOR = rgb(255, 205, 110)
+DASH_TRAIL_COLOR = rgb(175, 225, 255)
+ROCK_DEBRIS_COLOR = rgb(85, 96, 125)
+LAND_DUST_SPEED = 5          # landing faster than this kicks up dust
+
+FADE_FRAMES = 14             # fade-in after changing rooms
+RESPAWN_FADE_FRAMES = 30
+BOSS_FLASH_FRAMES = 24
+FLASH_OVERLAY_COLOR = 'white'
+SWIFT_FEATHER_SCALE = 0.5    # dash cooldown with the Swift Feather
+
+# Dart launchers: '>' and '<' fire sideways from a wall, 'v' fires down
+# from a ceiling. Launchers are solid like rock.
+LAUNCHER_DIRECTIONS = {'>': (1, 0), '<': (-1, 0), 'v': (0, 1)}
+LAUNCHER_IMAGES = {'>': 'images/objects/launcher_r.png',
+                   '<': 'images/objects/launcher_l.png',
+                   'v': 'images/objects/launcher_d.png'}
+DART_IMAGES = {(1, 0): 'images/objects/dart_r.png',
+               (-1, 0): 'images/objects/dart_l.png',
+               (0, 1): 'images/objects/dart_d.png'}
+DART_INTERVAL = 110          # steps between shots
+DART_SPEED = 6
+DART_LENGTH = 16
+DART_THICKNESS = 6
+DART_DAMAGE = 1
+
+# Crumbling platforms: '=' tiles shake when stood on, fall, then return.
+CRUMBLE = '='
+CRUMBLE_IMAGES = ['images/tiles/crumble_0.png', 'images/tiles/crumble_1.png']
+CRUMBLE_DELAY = 32           # steps of shaking before it falls
+CRUMBLE_RETURN = 150         # steps before it comes back
+
+SOLID_TILES = SOLID_TILES + ''.join(LAUNCHER_DIRECTIONS) + CRUMBLE
+
+# The Hanger: a living bell on the ceiling that drops when you pass below.
+HANGER_WIDTH = 20
+HANGER_HEIGHT = 20
+HANGER_HEALTH = 2
+HANGER_COLOR = rgb(150, 122, 205)
+HANGER_TRIGGER_X = 36        # pixels between centers that sets it off
+HANGER_THREAD_COLOR = rgb(120, 110, 140)
+HANGER_FRAME_COUNTS = {'hang': 1, 'fall': 1, 'walk': 2}
+ENEMY_CHARS = ENEMY_CHARS + 'n'

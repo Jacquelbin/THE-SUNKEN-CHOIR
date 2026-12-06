@@ -13,7 +13,11 @@ from constants import (
     ABILITY_MESSAGES, PICKUP_FREEZE_FRAMES, MESSAGE_FRAMES,
     WALL_CACHE_NOTES, MERCHANT_INTRO, MERCHANT_GREETING,
     TALK_KEYS, ECHO_SCALE, OIL_HEAL, USE_OIL_KEY,
-    OVERLAY_COLOR, HITBOX_COLOR, MUSIC_FILE
+    OVERLAY_COLOR, HITBOX_COLOR, MUSIC_FILE,
+    SFX_NAMES, SFX_FOLDER, DUST_COLOR, SPARK_COLOR, HURT_COLOR, GOLD_COLOR,
+    DASH_TRAIL_COLOR, ROCK_DEBRIS_COLOR, FLASH_COLOR, FADE_FRAMES,
+    RESPAWN_FADE_FRAMES, BOSS_FLASH_FRAMES, FLASH_OVERLAY_COLOR,
+    DART_DAMAGE,
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
@@ -22,6 +26,7 @@ from boss import Boss
 from currency import Note
 from dialogue import Dialogue
 from shop import Shop
+from effects import burst, puff, updateParticles, drawParticles
 
 
 
@@ -30,6 +35,10 @@ def onAppStart(app):
     app.title = 'THE SUNKEN CHOIR'
     app.noteSound = Sound('note_tick.wav')
     app.music = Sound(MUSIC_FILE)
+    # Sound effects and particles added after submission by Claude.
+    app.sounds = {}
+    for name in SFX_NAMES:
+        app.sounds[name] = Sound(f'{SFX_FOLDER}/{name}.wav')
     app.stepsPerSecond = 60
     startNewGame(app)
 
@@ -52,12 +61,16 @@ def startNewGame(app):
     app.shop = None
     app.camera = Camera()
     app.checkpoint = ('grotto', START_COL, START_ROW)
+    app.particles = []
+    app.fadeTimer = 0
+    app.flashTimer = 0
     respawn(app)
 
 def loadEnemies(app):
     """Build fresh enemies from the current room's spawn markers."""
     app.enemies = []
     app.droppedNotes = []
+    app.darts = []
     app.boss = None
     app.arenaLocked = False
     for char, col, row in app.room.enemySpawns:
@@ -83,6 +96,81 @@ def respawn(app):
 
     app.hitStopTimer = 0
     app.camera.snapTo(app.player, app.room)
+    app.particles = []
+    app.fadeTimer = RESPAWN_FADE_FRAMES
+
+
+def playSound(app, name):
+    """Play one sound effect from the start (added by Claude)."""
+    app.sounds[name].play(restart=True)
+
+
+def handlePlayerEvents(app):
+    """Turn what the player did this step into sounds and particles."""
+    player = app.player
+    feetX = player.x + player.width / 2
+    feetY = player.y + player.height
+    for event in player.events:
+        if event == 'jump':
+            playSound(app, 'jump')
+            if player.coyoteTimer == 0 and player.vy < 0:
+                puff(app.particles, feetX, feetY, 4, DUST_COLOR, 1.5)
+        elif event == 'airJump':
+            burst(app.particles, feetX, feetY, 8, 2.5, DASH_TRAIL_COLOR,
+                  life=14, size=3, gravity=0.05)
+        elif event == 'land':
+            playSound(app, 'land')
+            puff(app.particles, feetX, feetY, 8, DUST_COLOR)
+        elif event == 'dash':
+            playSound(app, 'dash')
+        elif event == 'slash':
+            playSound(app, 'slash')
+    player.events = []
+
+    if player.dashTimer > 0:
+        burst(app.particles, feetX, player.y + player.height / 2, 1, 0.4,
+              DASH_TRAIL_COLOR, life=12, size=5, gravity=0)
+
+def onScreen(app, x, y):
+    """Whether a world point is inside the camera's view."""
+    return (app.camera.x <= x <= app.camera.x + app.width and
+            app.camera.y <= y <= app.camera.y + app.height)
+
+
+def updateTraps(app):
+    """Fire launchers, move darts, and crumble slabs (added by Claude)."""
+    for launcher in app.room.launchers:
+        dart = launcher.update()
+        if dart is not None:
+            app.darts.append(dart)
+            if onScreen(app, launcher.centerX(), launcher.centerY()):
+                playSound(app, 'dart')
+    app.darts = [dart for dart in app.darts if dart.update(app.room)]
+
+    for col, row in app.room.updateCrumbles(app.player):
+        burst(app.particles, (col + 0.5) * TILE, (row + 0.4) * TILE, 6, 2,
+              ROCK_DEBRIS_COLOR, life=34, size=5, gravity=0.3)
+        if onScreen(app, (col + 0.5) * TILE, row * TILE):
+            playSound(app, 'crumble')
+
+
+def checkDarts(app):
+    """A dart that reaches the player hurts them and breaks."""
+    if app.invincible:
+        return
+    player = app.player
+    for dart in app.darts:
+        if boxesOverlap(dart, player):
+            if player.takeDamage(DART_DAMAGE, dart.x + dart.width / 2):
+                playSound(app, 'hurt')
+                burst(app.particles, player.x + player.width / 2,
+                      player.y + player.height / 2, 10, 3, HURT_COLOR,
+                      life=20, size=4)
+                app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
+                app.hitStopTimer = HURT_STOP_FRAMES
+            app.darts.remove(dart)
+            return
+
 
 def drawHitbox(box, camera):
     """Draw a world-space hitbox as an outline on the screen."""
@@ -114,8 +202,11 @@ def game_redrawAll(app):
 
     for enemy in app.enemies:
         enemy.draw(app.camera, app.stepCount)
+    for dart in app.darts:
+        dart.draw(app.camera)
 
     app.player.draw(app.camera, app.stepCount)
+    drawParticles(app.particles, app.camera)
 
     if app.showHitboxes:
         drawHitbox(app.player, app.camera)
@@ -129,6 +220,14 @@ def game_redrawAll(app):
     if (app.dialogue is None and app.shop is None 
         and merchant is not None and merchant.isNear(app.player)):
         merchant.drawPrompt(app.camera)
+
+    if app.fadeTimer > 0:
+        opacity = int(100 * app.fadeTimer / FADE_FRAMES)
+        drawRect(0, 0, app.width, app.height, fill=OVERLAY_COLOR,
+                 opacity=min(100, opacity))
+    if app.flashTimer > 0:
+        drawRect(0, 0, app.width, app.height, fill=FLASH_OVERLAY_COLOR,
+                 opacity=int(80 * app.flashTimer / BOSS_FLASH_FRAMES))
 
     drawHud(app)
     if app.demoMode:
@@ -166,6 +265,8 @@ def enterRoom(app, roomName, doorLetter):
 
     player.safeX, player.safeY = player.x, player.y
     app.camera.snapTo(player, app.room)
+    app.particles = []
+    app.fadeTimer = FADE_FRAMES
 
 def dropNotes(app, centerX, centerY, count):
     """Create one collectible for each note in the reward."""
@@ -185,6 +286,9 @@ def removeDeadEnemies(app):
             centerX = enemy.x + enemy.width / 2
             centerY = enemy.y + enemy.height / 2
             dropNotes(app, centerX, centerY, enemy.noteValue)
+            color = enemy.color if enemy.color is not None else FLASH_COLOR
+            burst(app.particles, centerX, centerY, 18, 4, color, life=30, size=5)
+            playSound(app, 'enemy_die')
 
     app.enemies = survivors
     
@@ -219,6 +323,11 @@ def game_onStep(app):
     app.stepCount += 1
     if app.messageTimer > 0:
         app.messageTimer -= 1
+    if app.fadeTimer > 0:
+        app.fadeTimer -= 1
+    if app.flashTimer > 0:
+        app.flashTimer -= 1
+    app.particles = updateParticles(app.particles)
 
     if app.hitStopTimer > 0:
         app.hitStopTimer -= 1
@@ -230,6 +339,7 @@ def game_onStep(app):
     removeDeadEnemies(app)
 
     slash = app.player.update(app.room)
+    handlePlayerEvents(app)
     if app.boss and not app.arenaLocked and app.player.x + app.player.width / 2 >= 4 * TILE:
         lockArena(app)
         
@@ -237,10 +347,12 @@ def game_onStep(app):
         if enemy is app.boss and not app.arenaLocked:
             continue
         enemy.update(app.room, app.player)
+    updateTraps(app)
 
     updateAttack(app, slash)
     updateBossEvents(app)
     checkContact(app)
+    checkDarts(app)
     if not checkSpikes(app):
         updateSafeGround(app)
 
@@ -379,7 +491,8 @@ def game_onKeyPress(app, key):
         elif key in ('down', 's'):
             app.shop.move(1)
         elif key == 'enter':
-            app.shop.buy(app)
+            if app.shop.buy(app):
+                playSound(app, 'buy')
         elif key == 'escape':
             app.shop = None
         return
@@ -444,9 +557,25 @@ def updateAttack(app, slash):
                 continue
             player.alreadyHit.add(enemy)
             app.hitStopTimer = HIT_STOP_FRAMES
+            playSound(app, 'hit')
+            hitX = enemy.x + enemy.width / 2 - player.facing * enemy.width / 3
+            burst(app.particles, hitX, enemy.y + enemy.height / 2, 7, 3.5,
+                  SPARK_COLOR, life=12, size=3, gravity=0.1)
             if enemy is app.boss and enemy.health == 0:
                 app.hitStopTimer = BOSS_DEFEAT_STOP
                 app.camera.shake(3 * SHAKE_FRAMES, 2 * SHAKE_STRENGTH)
+                app.flashTimer = BOSS_FLASH_FRAMES
+
+    # Cutting a dart out of the air (added by Claude).
+    survivingDarts = []
+    for dart in app.darts:
+        if boxesOverlap(slash, dart):
+            playSound(app, 'parry')
+            burst(app.particles, dart.x + dart.width / 2, dart.y + dart.height / 2,
+                  8, 3, SPARK_COLOR, life=14, size=3)
+        else:
+            survivingDarts.append(dart)
+    app.darts = survivingDarts
 
     room = app.room
     for lever in room.levers:
@@ -455,16 +584,25 @@ def updateAttack(app, slash):
             app.worldState.add('gate-' + room.name)
             room.openGates()
             app.hitStopTimer = HIT_STOP_FRAMES
+            playSound(app, 'hit')
 
     if 'wall' not in player.alreadyHit and room.slashHitsWall(slash):
         player.alreadyHit.add('wall')
         room.wallHits += 1
         strength = SHAKE_STRENGTH / 2
+        wallX = slash.x + slash.width / 2
+        burst(app.particles, wallX, slash.y + slash.height / 2, 6, 3,
+              ROCK_DEBRIS_COLOR, life=20, size=4)
+        playSound(app, 'hit')
         if room.wallHits == WALL_HITS:
             col, row = room.wallTiles[-1]
+            for wallCol, wallRow in room.wallTiles:
+                burst(app.particles, (wallCol + 0.5) * TILE, (wallRow + 0.5) * TILE,
+                      8, 4, ROCK_DEBRIS_COLOR, life=36, size=6)
             room.breakWall()
             app.worldState.add('wall-' + room.name)
             strength = SHAKE_STRENGTH
+            playSound(app, 'crumble')
 
             if room.name == 'steps':
                 centerX = (col + 0.5) * TILE
@@ -485,6 +623,9 @@ def checkPickups(app):
         if boxesOverlap(app.player, pickup):
             app.abilities.add(pickup.ability)
             showMessage(app, ABILITY_MESSAGES[pickup.ability])
+            playSound(app, 'pickup')
+            burst(app.particles, pickup.x + TILE / 2, pickup.y + TILE / 2, 24, 4,
+                  GOLD_COLOR, life=40, size=4, gravity=0.05)
             app.hitStopTimer = PICKUP_FREEZE_FRAMES
             return
 
@@ -495,6 +636,9 @@ def checkLanterns(app):
         if location != app.checkpoint and boxesOverlap(app.player, lantern):
             app.checkpoint = location
             app.player.masks = app.player.maxMasks()
+            playSound(app, 'lantern')
+            burst(app.particles, lantern.x + TILE / 2, lantern.y + TILE / 3, 16, 2.5,
+                  GOLD_COLOR, life=45, size=3, gravity=-0.03, upward=True)
             return
 
 
@@ -502,6 +646,10 @@ def checkSpikes(app):
     if app.invincible or not app.room.overlapsSpike(app.player):
         return False
 
+    hurtX = app.player.x + app.player.width / 2
+    hurtY = app.player.y + app.player.height / 2
+    burst(app.particles, hurtX, hurtY, 10, 3, HURT_COLOR, life=20, size=4)
+    playSound(app, 'hurt')
     app.player.hitBySpike()
     app.camera.snapTo(app.player, app.room)
     app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
@@ -543,6 +691,9 @@ def checkContact(app):
             continue
 
         if player.takeDamage(damage, sourceX):
+            playSound(app, 'hurt')
+            burst(app.particles, player.x + player.width / 2,
+                  player.y + player.height / 2, 10, 3, HURT_COLOR, life=20, size=4)
             if shot is not None:
                 enemy.projectiles.remove(shot)
             app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)

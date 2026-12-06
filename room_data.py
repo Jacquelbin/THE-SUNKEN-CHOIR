@@ -1,9 +1,9 @@
-from constants import AIR, SOLID, SPIKE, LANTERN, GATE, LEVER, BREAKABLE
+from constants import AIR, SOLID, SPIKE, LANTERN, GATE, LEVER, BREAKABLE, CRUMBLE
 
 START_COL = 3
 START_ROW = 25
 
-def makeRoom(cols, rows, platforms, markers, spikes=()):
+def makeRoom(cols, rows, platforms, markers, spikes=(), crumbles=()):
     """Build a room layout from platforms and tile markers."""
     layout = []
 
@@ -21,6 +21,11 @@ def makeRoom(cols, rows, platforms, markers, spikes=()):
         for spikeRow, startCol, width in spikes:
             if row == spikeRow:
                 tiles[startCol:startCol + width] = [SPIKE] * width
+
+        # Crumbling platforms (added after submission by Claude).
+        for crumbleRow, startCol, width in crumbles:
+            if row == crumbleRow:
+                tiles[startCol:startCol + width] = [CRUMBLE] * width
 
         for char, markerCol, markerRow in markers:
             if row == markerRow:
@@ -73,6 +78,9 @@ HALL = makeRoom(
         ('c', 30, 16),
         ('w', 26, 8),
         ('c', 52, 16),
+        # added after submission (Claude): dart launchers and a Hanger
+        ('v', 16, 0), ('v', 29, 0),
+        ('n', 46, 14),
         (LEVER, 34, 16),
 
         (GATE, 40, 14),
@@ -117,6 +125,7 @@ SHAFT = makeRoom(
         ('w', 22, 9),
         ('c', 9, 19),
         ('c', 20, 34),
+        ('<', 31, 19),     # added after submission (Claude)
     ],
 )
 
@@ -145,6 +154,7 @@ ALCOVE = makeRoom(
         ('F', 0, 15), ('F', 0, 16),
         (LANTERN, 5, 16),
         ('c', 27, 15),
+        ('n', 22, 1),      # added after submission (Claude)
         ('H', 31, 15), ('H', 31, 16),
     ],
     spikes=[(16, 12, 8)],
@@ -153,10 +163,12 @@ ALCOVE = makeRoom(
 STEPS = makeRoom(
     cols=64, rows=27,
     platforms=[
-        (23, 7, 5), (20, 14, 5), (17, 21, 5),
-        (14, 28, 5), (11, 35, 7), (5, 43, 21),
+        (23, 7, 5), (17, 21, 5),
+        (11, 35, 7), (5, 43, 21),
         (22, 54, 10),
     ],
+    # added after submission (Claude): these two steps crumble
+    crumbles=[(20, 14, 5), (14, 28, 5)],
     markers=[
         ('H', 0, 24), ('H', 0, 25),
         ('m', 4, 25),

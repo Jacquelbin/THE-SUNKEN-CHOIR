@@ -1,6 +1,7 @@
 from constants import (
     PLAYER_FRAME_COUNTS, CRAWLER_FRAME_COUNTS,
     WISP_FRAME_COUNTS, CHARGER_FRAME_COUNTS, DUMMY_FRAME_COUNTS,
+    HANGER_FRAME_COUNTS,
 )
 
 
@@ -22,6 +23,7 @@ def loadSprites():
         'wisp': WISP_FRAME_COUNTS,
         'charger': CHARGER_FRAME_COUNTS,
         'dummy': DUMMY_FRAME_COUNTS,
+        'hanger': HANGER_FRAME_COUNTS,
     }
     sprites = {}
 

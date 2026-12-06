@@ -17,20 +17,20 @@ class Shop:
         return item.kind == 'upgrade' and item.key in app.upgrades
 
     def buy(self, app):
-        """Buy the selected item if the player can carry and afford it."""
+        """Buy the selected item; return True if the purchase went through."""
         item = SHOP_ITEMS[self.selected]
 
         if self.isSoldOut(item, app):
             self.message = "That one's already yours."
-            return
+            return False
         
         if item.kind == 'consumable' and app.oil >= MAX_OIL:
             self.message = 'You can carry no more oil.'
-            return 
+            return False
         
         if app.notes < item.price:
             self.message = 'Come back with more notes.'
-            return
+            return False
         
         app.notes -= item.price
 
@@ -42,3 +42,4 @@ class Shop:
             app.oil += 1
         
         self.message = 'A fine choice'
+        return True

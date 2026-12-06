@@ -1,4 +1,4 @@
-from cmu_graphics import drawRect, drawLabel, drawImage
+from cmu_graphics import drawRect, drawLabel, drawImage, drawLine
 from collision import moveAndCollideX, moveAndCollideY
 from constants import (
     DUMMY_WIDTH, DUMMY_HEIGHT, DUMMY_COLOR, DUMMY_HEALTH,
@@ -14,6 +14,8 @@ from constants import (
     CHARGER_SIGHT_RANGE, CHARGER_SIGHT_HEIGHT,
     WINDUP_FRAMES, CHARGE_FRAMES, RECOVER_FRAMES,
     ANIMATION_TICKS, TEXT_COLOR,
+    HANGER_WIDTH, HANGER_HEIGHT, HANGER_HEALTH, HANGER_COLOR,
+    HANGER_TRIGGER_X, HANGER_THREAD_COLOR,
 )
 from math import hypot
 from sprites import SPRITES, pickFrame
@@ -327,11 +329,71 @@ class Charger(Enemy):
         # and % 2 alternates between the flash and normal sprites.
 
 
+class Hanger(Crawler):
+    """A living bell on the ceiling: drops when the player passes below,
+    then walks like a Crawler. (Added after submission by Claude.)"""
+
+    noteValue = 3
+
+    def __init__(self, x, y):
+        Enemy.__init__(self, x, y, HANGER_WIDTH, HANGER_HEIGHT,
+                       HANGER_HEALTH, HANGER_COLOR, CONTACT_DAMAGE)
+        self.direction = 1
+        self.spriteName = 'hanger'
+        self.state = 'hang'
+        self.usesGravity = False
+        self.anchorY = None
+
+    def hangFromCeiling(self):
+        """Move up to the top of the spawn tile, under the ceiling."""
+        self.y = (self.y // TILE) * TILE
+        self.anchorY = self.y
+
+    def drop(self, player):
+        self.state = 'fall'
+        self.usesGravity = True
+        self.vx = 0
+        playerCenter = player.x + player.width / 2 if player else self.x
+        self.direction = 1 if playerCenter >= self.x + self.width / 2 else -1
+
+    def update(self, room, player):
+        if self.state == 'hang':
+            self.flashTimer = max(0, self.flashTimer - 1)
+            dx = (player.x + player.width / 2) - (self.x + self.width / 2)
+            if abs(dx) < HANGER_TRIGGER_X and player.y > self.y:
+                self.drop(player)
+            return
+        if self.state == 'fall':
+            self.flashTimer = max(0, self.flashTimer - 1)
+            hitWall, onFloor = self.applyPhysics(room)
+            if onFloor:
+                self.state = 'walk'
+            return
+        super().update(room, player)
+
+    def takeHit(self, damage, fromX):
+        super().takeHit(damage, fromX)
+        if self.state != 'walk':
+            self.drop(None)
+
+    def animationName(self):
+        return self.state
+
+    def draw(self, camera, stepCount):
+        if self.state == 'hang':
+            centerX = self.x + self.width / 2 - camera.x
+            top = self.y - camera.y
+            drawLine(centerX, top - 2, centerX, top + 2,
+                     fill=HANGER_THREAD_COLOR, lineWidth=2)
+        super().draw(camera, stepCount)
+
+
 ENEMY_TYPES = {
     'd' : Dummy,
     'c' : Crawler,
     'w' : Wisp,
     'h' : Charger,
+    'n' : Hanger,
 }
 
 def makeEnemy(char, col, row):
@@ -342,6 +404,8 @@ def makeEnemy(char, col, row):
 
     enemy.x = col * TILE + (TILE - enemy.width) / 2
     enemy.y = (row + 1) * TILE - enemy.height
+    if isinstance(enemy, Hanger):
+        enemy.hangFromCeiling()
     return enemy
 
 

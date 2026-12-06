@@ -8,6 +8,11 @@ from math import ceil
 from constants import PICKUP_CHARS
 from merchant import Merchant
 from constants import MERCHANT_MARKER, EDGE_IMAGES
+from constants import (
+    LAUNCHER_DIRECTIONS, LAUNCHER_IMAGES, CRUMBLE, CRUMBLE_IMAGES,
+    CRUMBLE_DELAY, CRUMBLE_RETURN,
+)
+from traps import Launcher
 
 class Room:
     def __init__(self, layout, name, worldState):
@@ -34,6 +39,10 @@ class Room:
         self.spikes = []
         self.doors = {}
         self.enemySpawns = []
+        # Traps added after submission by Claude.
+        self.launchers = []
+        self.crumbleTiles = set()
+        self.crumbleTimers = {}     # (col, row) -> [state, steps left]
         # A room can have several spawns with the same enemy marker.
 
         for row in range(self.rows):
@@ -62,6 +71,10 @@ class Room:
                     self.tiles[row][col] = AIR
                 elif tile == LANTERN:
                     self.lanterns.append(Lantern(col, row))
+                elif tile in LAUNCHER_DIRECTIONS:
+                    self.launchers.append(Launcher(col, row, tile))
+                elif tile == CRUMBLE:
+                    self.crumbleTiles.add((col, row))
                 elif tile == SPIKE:
                     self.spikes.append(Box(col * TILE + SPIKE_INSET,
                                            row * TILE + TILE / 2,
@@ -107,12 +120,66 @@ class Room:
                              fill=CRACK_COLOR, lineWidth=2)
                 elif tile == SPIKE:
                     drawImage(SPIKE_IMAGE, screenX, screenY)
+                elif tile in LAUNCHER_DIRECTIONS:
+                    drawImage(LAUNCHER_IMAGES[tile], screenX, screenY)
+                elif tile == CRUMBLE:
+                    self.drawCrumble(col, row, screenX, screenY)
 
         if self.gateSlideTimer > 0:
             shift = TILE * (1 - self.gateSlideTimer / GATE_SLIDE_FRAMES)
             for col, row in self.gateTiles:
                 if firstCol <= col < endCol and firstRow <= row < endRow:
                     self.drawBars(col * TILE - camera.x, row * TILE - camera.y, shift)
+
+    def drawCrumble(self, col, row, x, y):
+        """Draw a crumbling slab, cracked and shaking once it's triggered."""
+        timer = self.crumbleTimers.get((col, row))
+        if timer is None:
+            drawImage(CRUMBLE_IMAGES[0], x, y)
+        else:
+            shake = 1 if (timer[1] // 2) % 2 == 0 else -1
+            drawImage(CRUMBLE_IMAGES[1], x + shake, y)
+
+    def crumbleRun(self, col, row):
+        """Return every crumbling tile in the same row that touches this one."""
+        run = [(col, row)]
+        for step in (-1, 1):
+            c = col + step
+            while (c, row) in self.crumbleTiles:
+                run.append((c, row))
+                c += step
+        return run
+
+    def updateCrumbles(self, player):
+        """Shake slabs the player stands on, drop them, and bring them back.
+
+        Returns the (col, row) of every tile that fell this step.
+        """
+        fallen = []
+        if player.onGround:
+            feetRow = int((player.y + player.height) // TILE)
+            for x in (player.x, player.x + player.width - 1):
+                key = (int(x // TILE), feetRow)
+                if key in self.crumbleTiles and key not in self.crumbleTimers:
+                    for tile in self.crumbleRun(*key):
+                        self.crumbleTimers[tile] = ['shake', CRUMBLE_DELAY]
+
+        for (col, row), timer in list(self.crumbleTimers.items()):
+            timer[1] -= 1
+            if timer[1] > 0:
+                continue
+            if timer[0] == 'shake':
+                self.tiles[row][col] = AIR
+                self.crumbleTimers[(col, row)] = ['gone', CRUMBLE_RETURN]
+                fallen.append((col, row))
+            else:
+                tileBox = Box(col * TILE, row * TILE, TILE, TILE)
+                if boxesOverlap(tileBox, player):
+                    timer[1] = 1    # wait until the player moves away
+                else:
+                    self.tiles[row][col] = CRUMBLE
+                    del self.crumbleTimers[(col, row)]
+        return fallen
 
     def setDoorLocked(self, letter, locked):
         col, bottomRow = self.doors[letter]
