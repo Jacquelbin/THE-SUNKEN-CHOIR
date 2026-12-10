@@ -13,6 +13,7 @@ from constants import (
     CRUMBLE_DELAY, CRUMBLE_RETURN,
 )
 from traps import Launcher
+from room_data import DOOR_REQUIREMENTS
 
 class Room:
     def __init__(self, layout, name, worldState):
@@ -75,10 +76,16 @@ class Room:
                     self.launchers.append(Launcher(col, row, tile))
                 elif tile == CRUMBLE:
                     self.crumbleTiles.add((col, row))
+
                 elif tile == SPIKE:
                     self.spikes.append(Box(col * TILE + SPIKE_INSET,
                                            row * TILE + TILE / 2,
                                            TILE - 2 * SPIKE_INSET, TILE / 2))
+
+        # Doors that open only after an event (Act II, added by Claude).
+        for (roomName, letter), requirement in DOOR_REQUIREMENTS.items():
+            if roomName == name and requirement not in worldState:
+                self.setDoorLocked(letter, True)
 
     
     def draw(self, camera):

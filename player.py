@@ -12,6 +12,8 @@ from constants import (
     ANIMATION_TICKS, PLAYER_DAMAGE,
     QUICK_WRIST_SCALE, LONG_NAIL_SCALE,
     LAND_DUST_SPEED, SWIFT_FEATHER_SCALE,
+    WALL_SLIDE_SPEED, WALL_GRACE_FRAMES, WALL_JUMP_PUSH, WALL_JUMP_LOCK,
+    WALL_JUMP_SPEED,
 )
 from math import ceil
 from sprites import SPRITES, pickFrame
@@ -56,6 +58,12 @@ class Player:
         # Things that happened this step, for sounds and particles in main.py
         # (added after submission by Claude).
         self.events = []
+
+        # Wall slide and wall jump (Act II, added by Claude).
+        self.wallDir = 0          # +1: wall on the right, -1: on the left
+        self.wallTimer = 0        # steps since last pressing into a wall
+        self.wallLockTimer = 0    # steps the kick off a wall ignores input
+        self.wallSliding = False
     
     def damage(self):
         """Return the damage dealt by one slash."""
@@ -159,6 +167,12 @@ class Player:
         else:
             if self.jumpBufferTimer > 0 and self.coyoteTimer > 0:
                 self.startJump()
+
+            elif (self.jumpBufferTimer > 0
+                and not self.onGround
+                and 'wallJump' in self.abilities
+                and self.wallTimer > 0):
+                self.wallJump()
             
             elif (self.jumpBufferTimer > 0
                 and not self.onGround
@@ -168,7 +182,10 @@ class Player:
                 self.airJumpsLeft -= 1
                 self.events.append('airJump')
             
-            if self.inputDirection != 0:
+            if self.wallLockTimer > 0:
+                self.wallLockTimer -= 1     # keep the kick's sideways speed
+
+            elif self.inputDirection != 0:
                 self.vx = self.inputDirection * RUN_SPEED
                 self.facing = self.inputDirection
             
@@ -177,9 +194,20 @@ class Player:
                 if abs(self.vx) < STOP_THRESHOLD:
                     self.vx = 0
 
-        moveAndCollideX(self, room, self.vx)
+        hitWall = moveAndCollideX(self, room, self.vx)
+        pressingIntoWall = (hitWall and not self.onGround
+                            and self.inputDirection != 0
+                            and 'wallJump' in self.abilities)
+        if pressingIntoWall:
+            self.wallDir = self.inputDirection
+            self.wallTimer = WALL_GRACE_FRAMES
+        else:
+            self.wallTimer = max(0, self.wallTimer - 1)
 
         self.vy = min(self.vy + GRAVITY, MAX_FALL_SPEED)
+        self.wallSliding = pressingIntoWall and self.vy > 0
+        if self.wallSliding:
+            self.vy = min(self.vy, WALL_SLIDE_SPEED)
         fallSpeed = self.vy
         hit = moveAndCollideY(self, room, self.vy)
         self.onGround = (hit == 'floor')
@@ -187,6 +215,7 @@ class Player:
             self.events.append('land')
 
         if self.onGround:
+            self.wallTimer = 0
             self.canDash = True
             self.airJumpsLeft = AIR_JUMPS
             self.coyoteTimer = COYOTE_FRAMES
@@ -196,6 +225,22 @@ class Player:
             self.coyoteTimer = max(0, self.coyoteTimer - 1)
 
     
+    def wallJump(self):
+        """Kick away from the wall the player was sliding on."""
+        self.events.append('jump')
+        self.events.append('wallJump')
+        self.vy = -WALL_JUMP_SPEED
+        if not self.jumpHeld:
+            self.vy *= JUMP_CUT
+        self.vx = -self.wallDir * WALL_JUMP_PUSH
+        self.facing = -self.wallDir
+        self.wallLockTimer = WALL_JUMP_LOCK
+        self.wallTimer = 0
+        self.jumpBufferTimer = 0
+        self.coyoteTimer = 0
+        self.canDash = True
+        self.airJumpsLeft = AIR_JUMPS
+
     def startDash(self):
         """Start a dash if the ability is unlocked and ready."""
         if 'dash' not in self.abilities or not self.canDash:

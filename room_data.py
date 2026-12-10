@@ -188,8 +188,70 @@ CHOIR_HALL = makeRoom(
     markers=[
         ('C', 0, 15), ('C', 0, 16),
         ('b', 21, 16),
+        ('N', 31, 15), ('N', 31, 16),   # Act II door (Claude)
     ],
 )
+
+
+# ---------------------------------------------------------------------------
+# Act II: The Drowned Organ (added by Claude, Dec 10, 2026)
+# ---------------------------------------------------------------------------
+
+def block(top, bottom, startCol, width):
+    """Platform rows for a solid rectangle, from row top to row bottom."""
+    return [(row, startCol, width) for row in range(top, bottom + 1)]
+
+
+BELLOWS = makeRoom(
+    cols=64, rows=18,
+    platforms=[
+        (11, 19, 16),               # low ceiling over the bell corridor
+        (12, 54, 6),
+    ] + block(14, 16, 35, 2),       # a short wall to hop over
+    markers=[
+        ('N', 0, 15), ('N', 0, 16),
+        (LANTERN, 3, 16),
+        ('n', 23, 12), ('n', 30, 12),
+        ('v', 41, 0), ('v', 46, 0), ('v', 51, 0),
+        ('w', 44, 7), ('w', 58, 5),
+        ('h', 47, 16),
+        ('~', 57, 11),
+        ('P', 63, 15), ('P', 63, 16),
+    ],
+    spikes=[(16, 9, 7)],
+    crumbles=[(14, 9, 3), (14, 13, 3)],
+)
+
+PIPE_SHAFT = makeRoom(
+    cols=32, rows=40,
+    # Two wall-jump chimneys: the first on the right (cols 27-30), the
+    # second on the left (cols 1-4), joined by a low tunnel (rows 17-19).
+    platforms=block(20, 33, 1, 26) + block(4, 16, 5, 26),
+    markers=[
+        ('P', 0, 37), ('P', 0, 38),
+        (LANTERN, 3, 38),
+        ('w', 12, 36), ('w', 20, 35),
+        ('<', 31, 27),
+        ('>', 0, 10),
+        ('n', 14, 1),
+        (LANTERN, 27, 3),
+        ('Q', 31, 2), ('Q', 31, 3),
+    ],
+)
+
+ORGAN_LOFT = makeRoom(
+    cols=32, rows=18,
+    platforms=[],
+    markers=[
+        ('Q', 0, 15), ('Q', 0, 16),
+        ('o', 25, 12),
+    ],
+)
+
+# Doors that stay sealed until something has happened in the world.
+DOOR_REQUIREMENTS = {
+    ('choirHall', 'N'): 'boss-defeated',
+}
 
 ROOMS = {
     'grotto': GROTTO,
@@ -199,6 +261,9 @@ ROOMS = {
     'alcove': ALCOVE,
     'steps': STEPS,
     'choirHall': CHOIR_HALL,
+    'bellows': BELLOWS,
+    'pipeShaft': PIPE_SHAFT,
+    'organLoft': ORGAN_LOFT,
 }
 
 DOOR_LINKS = {
@@ -221,4 +286,11 @@ DOOR_LINKS = {
     ('grotto', 'D'): ('steps', 'D'),
     ('grotto', 'C'): ('choirHall', 'C'),
     ('choirHall', 'C'): ('grotto', 'C'),
+
+    ('choirHall', 'N'): ('bellows', 'N'),
+    ('bellows', 'N'): ('choirHall', 'N'),
+    ('bellows', 'P'): ('pipeShaft', 'P'),
+    ('pipeShaft', 'P'): ('bellows', 'P'),
+    ('pipeShaft', 'Q'): ('organLoft', 'Q'),
+    ('organLoft', 'Q'): ('pipeShaft', 'Q'),
 }

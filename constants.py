@@ -319,3 +319,82 @@ HANGER_TRIGGER_X = 36        # pixels between centers that sets it off
 HANGER_THREAD_COLOR = rgb(120, 110, 140)
 HANGER_FRAME_COUNTS = {'hang': 1, 'fall': 1, 'walk': 2}
 ENEMY_CHARS = ENEMY_CHARS + 'n'
+
+# ---------------------------------------------------------------------------
+# Act II: The Drowned Organ (added by Claude, Dec 10, 2026)
+# ---------------------------------------------------------------------------
+DOOR_CHARS = DOOR_CHARS + 'NPQ'
+PICKUP_CHARS['~'] = 'wallJump'
+ABILITY_MESSAGES['wallJump'] = 'WALL JUMP learned: jump while sliding down a wall'
+
+# Wall slide and wall jump
+WALL_SLIDE_SPEED = 2.2       # max fall speed while pressing into a wall
+WALL_GRACE_FRAMES = 6        # a wall jump still works this long after leaving
+WALL_JUMP_PUSH = 6           # sideways speed of the kick off the wall
+WALL_JUMP_LOCK = 9           # steps the kick ignores left/right input
+WALL_JUMP_SPEED = 11
+
+# Boss rooms: which doors lock when the fight starts
+ARENA_DOORS = {'choirHall': ['C', 'N'], 'organLoft': ['Q']}
+BOSS_TITLES = {'choirmaster': 'THE CHOIRMASTER', 'organist': 'THE ORGANIST'}
+
+# The Organist
+ORGANIST_MARKER = 'o'
+ENEMY_CHARS = ENEMY_CHARS + ORGANIST_MARKER
+ORGANIST_WIDTH = 40
+ORGANIST_HEIGHT = 56
+ORGANIST_HEALTH = 36
+ORGANIST_PERCH_COLS = (6, 25)      # tile columns it floats above
+ORGANIST_HOVER_TILES = 3.4         # height of its feet above the floor
+ORGANIST_IDLE_FRAMES = 45
+ORGANIST_WINDUP_FRAMES = 42
+ORGANIST_RECOVER_FRAMES = 50
+ORGANIST_FADE_FRAMES = 24          # half of a teleport
+ORGANIST_ATTACKS_PER_PERCH = 2
+ORGANIST_PHASE2_TIME_SCALE = 0.75
+
+PIPE_WIDTH = 28
+PIPE_HEIGHT = 4 * TILE
+PIPE_WARN_FRAMES = 40
+PIPE_RISE_FRAMES = 8
+PIPE_HOLD_FRAMES = 36
+PIPE_COUNT = (3, 5)                # phase 1, phase 2
+PIPE_COLOR = rgb(150, 160, 190)
+PIPE_WARN_COLOR = rgb(255, 140, 150)
+
+ORB_SIZE = 16
+ORB_SPEED = 2.4
+ORB_TURN = 0.07
+ORB_LIFE = 260
+ORB_COUNT = (3, 5)
+
+BEAM_THICKNESS = 22
+BEAM_WARN_FRAMES = 45
+BEAM_ACTIVE_FRAMES = 26
+BEAM_HEIGHTS = (0.6, 2.6)          # tiles above the floor: jump it / stay low
+BEAM_COLOR = rgb(255, 225, 160)
+BEAM_WARN_COLOR = rgb(255, 120, 120)
+
+# World map (press M). Each room's box in map units (1 unit = 4 tiles).
+MAP_LAYOUT = {
+    'grotto':    (0, 12, 16, 7),
+    'hall':      (16, 15, 16, 4.5),
+    'choirHall': (16, 10, 8, 4.5),
+    'shrine':    (24, 10, 8, 4.5),
+    'shaft':     (32, 10, 8, 9),
+    'alcove':    (40, 10, 8, 4.5),
+    'steps':     (48, 10, 16, 7),
+    'bellows':   (16, 5, 16, 4.5),
+    'pipeShaft': (32, 0, 8, 10),
+    'organLoft': (40, 0, 8, 4.5),
+}
+ROOM_TITLES = {
+    'grotto': 'Grotto', 'hall': 'Hall', 'shaft': 'Shaft', 'shrine': 'Shrine',
+    'alcove': 'Alcove', 'steps': 'Steps', 'choirHall': 'Choir Hall',
+    'bellows': 'Bellows', 'pipeShaft': 'Pipe Shaft', 'organLoft': 'Organ Loft',
+}
+MAP_ROOM_COLOR = rgb(38, 46, 68)
+MAP_CURRENT_COLOR = rgb(64, 76, 108)
+MAP_LINK_COLOR = rgb(120, 130, 160)
+MAP_BOSS_COLOR = rgb(225, 80, 95)
+MAP_MERCHANT_COLOR = rgb(110, 200, 150)

@@ -111,3 +111,29 @@ New content
   - The Hanger: a living bell on the ceiling that drops when you pass
     below it, then walks (Hall corridor, Alcove)
   - A new shop item, the Swift Feather (25 notes): dash in half the time
+
+###############################################
+Act II: The Drowned Organ (Dec 10, 2026)
+###############################################
+
+Also added after grading by Claude (Anthropic), at my request.
+
+  - Beating the Choirmaster no longer ends the game: a door behind the
+    altar opens onto three new rooms (the Bellows, the Pipe Shaft and
+    the Organ Loft).
+  - New ability, the WALL JUMP: found in the Bellows. Hold toward a wall
+    in mid-air to slide down it, press jump to kick off. The Pipe Shaft's
+    two chimneys can only be climbed with it.
+  - Second boss, the ORGANIST: floats between two perches and plays the
+    room. Pipes burst from glowing marks on the floor, homing notes chase
+    you (slash them), and in phase 2 a chord beam sweeps the room at
+    either jump height (jump over it) or head height (stay on the floor).
+    Beating it is the true ending.
+  - WORLD MAP: press M. Rooms appear once visited, with doors, lanterns
+    (the lit one is larger), the merchant, undefeated bosses, and you.
+
+New demo shortcuts (in demo mode):
+  8   go to the Bellows (start of Act II)
+  9   go to the Organist's arena, with every ability
+  1   now also unlocks the wall jump
+  5   jumps the current room's boss to phase 2

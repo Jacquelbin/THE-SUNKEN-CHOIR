@@ -35,6 +35,7 @@ class Projectile(Box):
 
 
 class Boss(Enemy):
+    kind = 'choirmaster'   # added by Claude for Act II
     def __init__(self, x, y):
         super().__init__(x, y, BOSS_WIDTH, BOSS_HEIGHT, BOSS_HEALTH,
                          None, BOSS_CONTACT_DAMAGE)

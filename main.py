@@ -17,7 +17,7 @@ from constants import (
     SFX_NAMES, SFX_FOLDER, DUST_COLOR, SPARK_COLOR, HURT_COLOR, GOLD_COLOR,
     DASH_TRAIL_COLOR, ROCK_DEBRIS_COLOR, FLASH_COLOR, FADE_FRAMES,
     RESPAWN_FADE_FRAMES, BOSS_FLASH_FRAMES, FLASH_OVERLAY_COLOR,
-    DART_DAMAGE,
+    DART_DAMAGE, ARENA_DOORS, ORGANIST_MARKER,
 )
 from enemies import makeEnemy, ENEMY_TYPES
 from collision import Box, boxesOverlap
@@ -27,11 +27,14 @@ from currency import Note
 from dialogue import Dialogue
 from shop import Shop
 from effects import burst, puff, updateParticles, drawParticles
+from organist import Organist
+from worldmap import drawWorldMap
 
 
 
 def onAppStart(app):
     ENEMY_TYPES['b'] = Boss
+    ENEMY_TYPES[ORGANIST_MARKER] = Organist
     app.title = 'THE SUNKEN CHOIR'
     app.noteSound = Sound('note_tick.wav')
     app.music = Sound(MUSIC_FILE)
@@ -64,6 +67,7 @@ def startNewGame(app):
     app.particles = []
     app.fadeTimer = 0
     app.flashTimer = 0
+    app.visited = set()
     respawn(app)
 
 def loadEnemies(app):
@@ -75,6 +79,8 @@ def loadEnemies(app):
     app.arenaLocked = False
     for char, col, row in app.room.enemySpawns:
         if char == 'b' and 'boss-defeated' in app.worldState:
+            continue
+        if char == ORGANIST_MARKER and 'organist-defeated' in app.worldState:
             continue
         enemy = makeEnemy(char, col, row)
         if isinstance(enemy, Boss):
@@ -93,6 +99,7 @@ def respawn(app):
     app.player.coyoteTimer = COYOTE_FRAMES
 
     loadEnemies(app)
+    app.visited.add(roomName)
 
     app.hitStopTimer = 0
     app.camera.snapTo(app.player, app.room)
@@ -121,6 +128,9 @@ def handlePlayerEvents(app):
         elif event == 'land':
             playSound(app, 'land')
             puff(app.particles, feetX, feetY, 8, DUST_COLOR)
+        elif event == 'wallJump':
+            wallX = player.x + (player.width if player.vx < 0 else 0)
+            puff(app.particles, wallX, player.y + player.height / 2, 6, DUST_COLOR, 1.5)
         elif event == 'dash':
             playSound(app, 'dash')
         elif event == 'slash':
@@ -130,6 +140,9 @@ def handlePlayerEvents(app):
     if player.dashTimer > 0:
         burst(app.particles, feetX, player.y + player.height / 2, 1, 0.4,
               DASH_TRAIL_COLOR, life=12, size=5, gravity=0)
+    if player.wallSliding and app.stepCount % 5 == 0:
+        wallX = player.x + (player.width if player.wallDir == 1 else 0)
+        puff(app.particles, wallX, player.y + player.height - 4, 1, DUST_COLOR, 0.5)
 
 def onScreen(app, x, y):
     """Whether a world point is inside the camera's view."""
@@ -245,6 +258,7 @@ def enterRoom(app, roomName, doorLetter):
     """Place the player just inside the destination door."""
     app.room = Room(ROOMS[roomName], roomName, app.worldState)
     loadEnemies(app)
+    app.visited.add(roomName)
     col, row = app.room.doors[doorLetter]
     player = app.player
 
@@ -378,10 +392,26 @@ def game_onStep(app):
         app.camera.follow(app.player, app.room)
 
 def lockArena(app):
-    """Seal the arena entrance when the boss fight begins."""
-    app.room.setDoorLocked('C', True)
+    """Seal the arena's doors when the boss fight begins."""
+    for letter in ARENA_DOORS.get(app.room.name, []):
+        if letter in app.room.doors:
+            app.room.setDoorLocked(letter, True)
     app.arenaLocked = True
-    showMessage(app, 'The Choirmaster rises')
+    if app.boss.kind == 'organist':
+        showMessage(app, 'The Organist lays its hands on the keys')
+    else:
+        showMessage(app, 'The Choirmaster rises')
+
+
+def unlockArena(app):
+    """Reopen the arena; doors whose requirement isn't met stay sealed."""
+    freshRoom = Room(ROOMS[app.room.name], app.room.name, app.worldState)
+    for letter in ARENA_DOORS.get(app.room.name, []):
+        if letter in app.room.doors:
+            col, row = app.room.doors[letter]
+            sealed = freshRoom.tiles[row][col] != letter
+            app.room.setDoorLocked(letter, sealed)
+    app.arenaLocked = False
 
 
 def updateBossEvents(app):
@@ -393,13 +423,20 @@ def updateBossEvents(app):
         app.camera.shake(2 * SHAKE_FRAMES, 2 * SHAKE_STRENGTH)
         boss.roared = False
     if not boss.isAlive():
-        app.worldState.add('boss-defeated')
-        app.room.setDoorLocked('C', False)
-        app.arenaLocked = False
         app.enemies.remove(boss)
         app.boss = None
-        app.music.pause()
-        setActiveScreen('victory')
+        if boss.kind == 'organist':
+            app.worldState.add('organist-defeated')
+            unlockArena(app)
+            app.music.pause()
+            setActiveScreen('victory')
+        else:
+            # Act II: the Choirmaster's fall opens the way on, not the ending.
+            app.worldState.add('boss-defeated')
+            unlockArena(app)
+            showMessage(app, 'Behind the altar, a door grinds open...')
+            playSound(app, 'crumble')
+            app.camera.shake(2 * SHAKE_FRAMES, SHAKE_STRENGTH)
 
 
 def game_onKeyHold(app, keys):
@@ -440,6 +477,7 @@ def handleDemoKey(app, key):
     if key == UNLOCK_ALL_KEY:
         app.abilities.add('dash')
         app.abilities.add('doubleJump')
+        app.abilities.add('wallJump')
     elif key == '2':
         app.notes += 500
     
@@ -456,7 +494,7 @@ def handleDemoKey(app, key):
         if app.room.name != 'choirHall':
             enterRoom(app, 'choirHall', 'C')
     elif key == '5':
-        if app.room.name != 'choirHall' and 'boss-defeated' not in app.worldState:
+        if app.boss is None and 'boss-defeated' not in app.worldState:
             enterRoom(app, 'choirHall', 'C')
 
         boss = app.boss
@@ -469,6 +507,13 @@ def handleDemoKey(app, key):
         enterRoom(app, 'steps', 'H')
     elif key == '7':
         app.showHitboxes = not app.showHitboxes
+    elif key == '8':
+        app.worldState.add('boss-defeated')
+        enterRoom(app, 'bellows', 'N')
+    elif key == '9':
+        app.worldState.add('boss-defeated')
+        app.abilities.update({'dash', 'doubleJump', 'wallJump'})
+        enterRoom(app, 'organLoft', 'Q')
     elif key == 'r':
         respawn(app)
     else:
@@ -501,6 +546,11 @@ def game_onKeyPress(app, key):
         app.player.inputDirection = 0
         app.music.pause()
         setActiveScreen('pause')
+        return
+
+    if key == 'm':
+        app.player.inputDirection = 0
+        setActiveScreen('map')
         return
 
     merchant = app.room.merchant
@@ -565,6 +615,16 @@ def updateAttack(app, slash):
                 app.hitStopTimer = BOSS_DEFEAT_STOP
                 app.camera.shake(3 * SHAKE_FRAMES, 2 * SHAKE_STRENGTH)
                 app.flashTimer = BOSS_FLASH_FRAMES
+
+    # Slashing the Organist's homing notes (Act II, added by Claude).
+    boss = app.boss
+    if boss is not None:
+        for shot in list(boss.projectiles):
+            if getattr(shot, 'slashable', False) and boxesOverlap(slash, shot):
+                boss.projectiles.remove(shot)
+                playSound(app, 'parry')
+                burst(app.particles, shot.x + shot.width / 2, shot.y + shot.height / 2,
+                      10, 3, GOLD_COLOR, life=16, size=3)
 
     # Cutting a dart out of the air (added by Claude).
     survivingDarts = []
@@ -694,7 +754,7 @@ def checkContact(app):
             playSound(app, 'hurt')
             burst(app.particles, player.x + player.width / 2,
                   player.y + player.height / 2, 10, 3, HURT_COLOR, life=20, size=4)
-            if shot is not None:
+            if shot is not None and not getattr(shot, 'persistent', False):
                 enemy.projectiles.remove(shot)
             app.camera.shake(SHAKE_FRAMES, SHAKE_STRENGTH)
             app.hitStopTimer = HURT_STOP_FRAMES
@@ -747,7 +807,7 @@ def victory_redrawAll(app):
     minutes = totalSeconds // 60
     seconds = totalSeconds % 60
 
-    drawLabel('The choir falls silent.', centerX, 155,
+    drawLabel('The last note fades.', centerX, 155,
               size=44, bold=True, fill=MESSAGE_COLOR)
     drawLabel(f'Notes: {app.notes}', centerX, 245,
               size=22, fill=MESSAGE_COLOR)
@@ -755,6 +815,17 @@ def victory_redrawAll(app):
               size=22, fill=MESSAGE_COLOR)
     drawLabel('Press Enter to return to title', centerX, 395,
               size=18, fill=MESSAGE_COLOR)
+
+
+def map_redrawAll(app):
+    """The world map over the frozen game (Act II, added by Claude)."""
+    game_redrawAll(app)
+    drawWorldMap(app)
+
+
+def map_onKeyPress(app, key):
+    if key in ('m', 'escape'):
+        setActiveScreen('game')
 
 
 def victory_onKeyPress(app, key):

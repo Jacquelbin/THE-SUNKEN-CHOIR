@@ -8,6 +8,7 @@ from constants import (
     TEXT_COLOR, OVERLAY_COLOR, ACCENT_COLOR, BOSS_BAR_COLOR, BOSS_BAR_TRACK_COLOR,
     SHOP_PANEL_WIDTH, SHOP_PANEL_HEIGHT, BACKGROUND_COLOR,
     FAR_IMAGE, NEAR_IMAGE, BACKGROUND_WIDTH, FAR_FACTOR, NEAR_FACTOR,
+    BOSS_TITLES,
 )
 
 def drawBackground(camera):
@@ -47,7 +48,7 @@ def drawBossBar(boss):
     width = 360
     left = (SCREEN_WIDTH - width) / 2
 
-    drawLabel('THE CHOIRMASTER', SCREEN_WIDTH / 2, 22,
+    drawLabel(BOSS_TITLES[boss.kind], SCREEN_WIDTH / 2, 22,
               fill=TEXT_COLOR, size=16)
     drawRect(left, 38, width, 10, fill=BOSS_BAR_TRACK_COLOR)
 
@@ -149,8 +150,8 @@ def drawControls(centerX, topY):
     lines = [
         'Move: A / D or Left / Right',
         'Jump: Space / W / Up     Attack: J / X',
-        'Dash: K / C (once learned)',
-        'Talk: S / Down     Use oil: Q',
+        'Dash: K / C (once learned)     Wall jump: jump on a wall',
+        'Talk: S / Down     Use oil: Q     Map: M',
         'Pause: P / Esc',
     ]
 
